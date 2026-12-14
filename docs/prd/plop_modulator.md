@@ -15,6 +15,7 @@ TX chain, the last block before the SDR:
 ```
 cltu_framer.out → plop_modulator.in
 plop_modulator.out → USRP sink (Length Tag Name empty; bursts from tx_sob/tx_eob)
+                   or PlutoSDR sink (zero_gaps on: zeros between PLOP-1 bursts)
 (mode control, optional) → plop_modulator.mode
 ```
 
@@ -43,6 +44,7 @@ receiver's DSP chain instead.
 | `tail_length` | int | `4` | Idle bytes before the carrier ends. |
 | `fill_byte` | int | `0xAA` | Acquisition/idle/tail byte; with `differential` it is `0xFF`, which becomes alternating symbols on the channel. |
 | `amplitude` | float | `1.0` | Output amplitude of a full-scale symbol. |
+| `zero_gaps` | bool | `False` | In PLOP-1, output zeros between bursts instead of nothing — for an SDR that transmits continuously and needs a steady sample stream (PlutoSDR). The bursts and their tags are the same either way. GRC: **PLOP-1 Gaps**, "Nothing (burst SDR, e.g. USRP)" or "Zeros (continuous SDR, e.g. PlutoSDR)". |
 
 ## Behavior / edge cases / current error handling
 
@@ -62,7 +64,10 @@ many samples as `work()` is asked for, so the CLTU waits behind at most
 the current sample buffer.
 
 **PLOP-1**: with no CLTU queued the block produces nothing (it waits up
-to 10 ms for a CLTU or mode change, then returns 0). Each CLTU becomes
+to 10 ms for a CLTU or mode change, then returns 0) — or, with
+`zero_gaps`, zeros, in pieces as long as an idle chunk and only as many
+as `work()` is asked for, so a CLTU waits behind at most the current
+sample buffer, as in PLOP-2. Each CLTU becomes
 one burst: `tx_sob`, acquisition sequence, CLTU, idle tail, the filter's
 ring-out (`flush_length` samples), `tx_eob`; the modulator state is
 reset for the next burst.
@@ -104,8 +109,8 @@ the test suite.
 
 ## Test coverage
 
-- `python/soarr/qa_plop_modulator.py` — 9 test methods (`test_instance`
-  + `test_001`–`test_008`): PLOP-1 bursts with `tx_sob`/`tx_eob` and
+- `python/soarr/qa_plop_modulator.py` — 10 test methods (`test_instance`
+  + `test_001`–`test_009`): PLOP-1 bursts with `tx_sob`/`tx_eob` and
   nothing between them (`test_001`), a PLOP-1 burst demodulating to
   acquisition + CLTU + tail with an ideal matched-filter receiver
   (`test_002`), a PLOP-2 carrier starting with the acquisition sequence
@@ -113,7 +118,10 @@ the test suite.
   ending the carrier with `tx_eob` as the last sample (`test_004`),
   PLOP-1 → 2 starting it (`test_005`), `set_mode` matching the message
   port (`test_006`), invalid parameters raising (`test_007`), and invalid
-  messages dropped with the mode unchanged (`test_008`).
+  messages dropped with the mode unchanged (`test_008`), and `zero_gaps`
+  filling PLOP-1 gaps with zeros — before and after a burst, and after a
+  PLOP-2 → 1 switch — with the burst and its tags unchanged
+  (`test_009`).
 - `examples/tc_loopback_plop_sim.grc` — through the receiver's real DSP
   chain (FIR, AGC, FLL, RRC, symbol sync, Costas, differential decoding)
   with noise and a frequency offset, switched PLOP-2 → PLOP-1 → PLOP-2

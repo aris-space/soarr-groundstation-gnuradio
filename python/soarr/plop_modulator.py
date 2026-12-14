@@ -30,7 +30,9 @@ class plop_modulator(gr.sync_block):
 
     - PLOP-1: each CLTU is sent as one burst (acquisition sequence, CLTU,
       idle tail), marked with tx_sob/tx_eob tags; between bursts the block
-      outputs nothing, so the USRP switches the transmitter off.
+      outputs nothing, so a USRP switches the transmitter off - or, with
+      zero_gaps, zeros, for an SDR that needs a steady sample stream
+      (PlutoSDR).
     - PLOP-2: the carrier stays on with the idle sequence; a CLTU is
       inserted at the next byte boundary. The carrier starts with the
       acquisition sequence (tx_sob) and, on a switch to PLOP-1, ends with
@@ -47,7 +49,7 @@ class plop_modulator(gr.sync_block):
 
     def __init__(self, mode:int=PLOP2, samples_per_symbol:int=40, excess_bw:float=0.35,
                  differential:bool=True, acquisition_length:int=64, tail_length:int=4,
-                 fill_byte:int=0xAA, amplitude:float=1.0):
+                 fill_byte:int=0xAA, amplitude:float=1.0, zero_gaps:bool=False):
         """
         Args:
             mode (int): 1 = PLOP-1 (bursts), 2 = PLOP-2 (continuous carrier).
@@ -63,6 +65,10 @@ class plop_modulator(gr.sync_block):
                 differential encoding 0xFF is used instead, which becomes
                 alternating symbols on the channel.
             amplitude (float): output amplitude of a full-scale symbol.
+            zero_gaps (bool): in PLOP-1, output zeros between bursts
+                instead of nothing, for an SDR that transmits continuously
+                and needs a steady sample stream (PlutoSDR). The bursts
+                and their tags are the same either way.
 
         Raises:
             ValueError: mode is not 1 or 2, samples_per_symbol < 2,
@@ -85,6 +91,7 @@ class plop_modulator(gr.sync_block):
         self.samples_per_symbol = int(samples_per_symbol)
         self.differential = bool(differential)
         self.amplitude = float(amplitude)
+        self.zero_gaps = bool(zero_gaps)
         taps = np.array(firdes.root_raised_cosine(1.0, self.samples_per_symbol, 1.0, excess_bw,
                                                   11 * self.samples_per_symbol + 1))
         # Unit gain for a constant symbol train, so a symbol comes out at +/-1
@@ -95,6 +102,7 @@ class plop_modulator(gr.sync_block):
         self._acquisition = bytes([fill]) * int(acquisition_length)
         self._tail = bytes([fill]) * int(tail_length)
         self._idle = bytes([fill]) * IDLE_CHUNK_BYTES
+        self._gap = np.zeros(IDLE_CHUNK_BYTES * 8 * self.samples_per_symbol)  # as long as an idle chunk
 
         self._requested_mode = mode
         self._carrier_on = False
@@ -219,7 +227,7 @@ class plop_modulator(gr.sync_block):
 
     def _produce(self, wanted):
         """Fill the sample FIFO to at least `wanted` samples, or until there
-        is nothing to send (PLOP-1 with no CLTU queued)."""
+        is nothing to send (PLOP-1 with no CLTU queued and no zero_gaps)."""
         while self._fifo_len < wanted:
             requested = self._requested_mode
             if self._carrier_on:  # continuous PLOP-2 carrier
@@ -235,6 +243,8 @@ class plop_modulator(gr.sync_block):
                 self._start_carrier()
                 self._push(self._modulate(self._cltus.popleft()))
                 self._end_carrier()
+            elif self.zero_gaps:  # PLOP-1 gap for a continuously transmitting SDR
+                self._push(self._gap)
             else:
                 return
 
@@ -244,8 +254,9 @@ class plop_modulator(gr.sync_block):
             unused (this block has no input stream).
 
         Returns:
-            int: samples produced. In PLOP-1 with nothing to send, waits up
-                to IDLE_WAIT_S for a CLTU or mode change and returns 0.
+            int: samples produced. In PLOP-1 with nothing to send and
+                zero_gaps off, waits up to IDLE_WAIT_S for a CLTU or mode
+                change and returns 0.
         """
         out = output_items[0]
         n_out = len(out)

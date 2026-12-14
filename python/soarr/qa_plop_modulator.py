@@ -134,6 +134,29 @@ class qa_plop_modulator(gr_unittest.TestCase):
         mod.handle_mode(pmt.intern("x"))
         self.assertEqual(mod.mode, 1)
 
+    # For an SDR that needs a steady stream (PlutoSDR): PLOP-1 fills the
+    # gaps between bursts with zeros; the burst and its tags are unchanged.
+    def test_009_plop1_zero_gaps(self):
+        mod = plop_modulator(mode=1, samples_per_symbol=SPS, zero_gaps=True)
+        samples, tags = self._run(mod, [(0.1, self._post(mod, "in", pdu(CLTU)))], settle=0.2)
+        (sob,), (eob,) = self._tags(tags, "tx_sob"), self._tags(tags, "tx_eob")
+        burst_len = (ACQ + len(CLTU) + 4) * 8 * SPS + mod.flush_length
+        self.assertGreater(sob, 0)                      # zeros while waiting for the CLTU
+        self.assertEqual(eob - sob + 1, burst_len)
+        self.assertGreater(len(samples) - eob - 1, 0)   # zeros again after the burst
+        self.assertFalse(np.any(samples[:sob]))
+        self.assertFalse(np.any(samples[eob + 1:]))
+        fill = bytes([0xFF]) if mod.differential else bytes([0xAA])
+        data = self._demod_bytes(mod, samples[sob:eob + 1])
+        self.assertEqual(data[:ACQ + len(CLTU) + 4], fill * ACQ + CLTU + fill * 4)
+
+        # PLOP-2 -> PLOP-1: zeros after the carrier ends, instead of nothing.
+        mod = plop_modulator(mode=2, samples_per_symbol=SPS, zero_gaps=True)
+        samples, tags = self._run(mod, [(0.1, self._post(mod, "mode", pmt.from_long(1)))], settle=0.2)
+        (eob,) = self._tags(tags, "tx_eob")
+        self.assertGreater(len(samples) - eob - 1, 0)
+        self.assertFalse(np.any(samples[eob + 1:]))
+
 
 if __name__ == '__main__':
     gr_unittest.run(qa_plop_modulator)
