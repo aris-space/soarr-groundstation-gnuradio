@@ -25,7 +25,7 @@ It uses the same `authentication_state` parameter name as this block.
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `in` | input | PDU: `(metadata_dict . payload_u8vector)`. Metadata must include `auth_key` (symbol hex string or u8vector, 32 bytes) and `sdls_counter` (integer, 0–65535) — same dual-lookup rule as `sdls_encryption`'s `sdls_counter`. | `pmt.cons({auth_key: "00112233...", sdls_counter: 0x1234}, u8vector(ciphertext))` |
+| `in` | input | PDU: `(metadata_dict . payload_u8vector)`. Metadata must include `auth_key` (symbol hex string or u8vector, 32 bytes) and `sdls_counter` (integer, 0 to 2³²−1) — same dual-lookup rule as `sdls_encryption`'s `sdls_counter`. | `pmt.cons({auth_key: "00112233...", sdls_counter: 0x1234}, u8vector(ciphertext))` |
 | `out` | output | PDU: `(metadata_dict . payload‖tag_u8vector)`. `auth_key` is removed from the metadata; `sdls_counter` and everything else pass through unchanged. Output is 16 bytes longer than the input payload (the CMAC tag). | `pmt.cons({sdls_counter: 0x1234}, u8vector(ciphertext ‖ 16-byte tag))` |
 
 ## Parameters
@@ -33,7 +33,7 @@ It uses the same `authentication_state` parameter name as this block.
 | Name | Type | Default | Notes |
 |---|---|---|---|
 | `authentication_state` | bool | `True` | `False` makes the block a passthrough after its shape checks — the payload republished on `out` unchanged, no key/counter validation; only `auth_key` is removed from the metadata (nothing downstream needs it, and it would otherwise reach every later block and sink). Matches `sdls_authentication_verify`'s own `authentication_state` parameter name — not a new convention. |
-| `nonce` | bytes | `b"\x00" * 14` (all-zero) | Fixed for the block's lifetime, combined with the per-message `sdls_counter` into the 16-byte block prepended to the payload before CMAC (see Behavior). Never transmitted — RX's `sdls_authentication_verify` must be configured with the identical value out-of-band. **Independent of `sdls_encryption`'s `nonce`** — a separate parameter, separate key (`auth_key` vs. `crypt_key`), by design: using distinct key/nonce material for encryption vs. authentication is standard practice, not a bug, even though both currently default to the same all-zero value. Validated in `__init__` (`TypeError`/`ValueError` if not exactly 14 bytes). |
+| `nonce` | bytes | `b"\x00" * 8` (all-zero) | Fixed for the block's lifetime, combined with the per-message `sdls_counter` into the 16-byte block prepended to the payload before CMAC (see Behavior). Never transmitted — RX's `sdls_authentication_verify` must be configured with the identical value out-of-band. **Independent of `sdls_encryption`'s `nonce`** — a separate parameter, separate key (`auth_key` vs. `crypt_key`), by design: using distinct key/nonce material for encryption vs. authentication is standard practice, not a bug, even though both currently default to the same all-zero value. Validated in `__init__` (`TypeError`/`ValueError` if not exactly 8 bytes). |
 
 ## Behavior / edge cases / current error handling
 
@@ -61,11 +61,11 @@ exactly 32 bytes (AES-256 key size for the underlying AES-CMAC).
 ambiguous `PMT_NIL` comparison), falling back to the nested
 `dict_msg["sdls"]["security_header"]["sdls_counter"]` path only if the
 top-level key is genuinely absent. Rejected if neither is present,
-non-integer, or outside `0–65535`. **Symmetric with RX**:
+non-integer, or outside 0 to 2³²−1. **Symmetric with RX**:
 `sdls_authentication_verify._extract_counter` uses the identical
 `pmt.dict_has_key`-first pattern.
 
-**Tag computation**: `data_to_authenticate = (nonce ‖ counter_2_bytes_big_endian) ‖ payload`, then `CMAC.new(auth_key, ciphermod=AES).update(data_to_authenticate).digest()`
+**Tag computation**: `data_to_authenticate = (nonce ‖ counter_4_bytes_big_endian ‖ 4 zero bytes) ‖ payload`, then `CMAC.new(auth_key, ciphermod=AES).update(data_to_authenticate).digest()`
 — a 16-byte AES-CMAC tag, appended to (not replacing) the payload.
 `auth_key` is deleted from the outgoing metadata; `sdls_counter` and every
 other metadata key pass through unmodified.
@@ -97,7 +97,7 @@ support for SDLS's other permitted MAC schemes.
 
 ## Known issues / TODOs
 
-- **Default `nonce` is all-zero** (`b"\x00" * 14`) unless explicitly
+- **Default `nonce` is all-zero** (`b"\x00" * 8`) unless explicitly
   overridden — same as `sdls_encryption`.
 
 ## Test coverage

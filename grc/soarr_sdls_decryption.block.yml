@@ -4,7 +4,7 @@ category: '[Soarr]/Common/SDLS'
 
 templates:
   imports: from gnuradio import soarr
-  make: soarr.sdls_decryption(${decryption_state}, bytes.fromhex('{:028x}'.format(${nonce_hex})))
+  make: soarr.sdls_decryption(${decryption_state}, bytes.fromhex('{:016x}'.format(${nonce_hex})))
 
 parameters:
 - id: decryption_state
@@ -20,7 +20,7 @@ parameters:
   default: 0
 
 asserts:
-- ${ nonce_hex >= 0 and nonce_hex <= 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFF }
+- ${ nonce_hex >= 0 and nonce_hex <= 0xFFFFFFFFFFFFFFFF }
 
 inputs:
 - label: in

@@ -196,7 +196,7 @@ None currently.
   frame's counters over the database's (`test_029`), an invalid role
   raising `ValueError` (`test_030`), every `db_call` carrying the role
   as `db_role` without it reaching `out` (`test_031`), and RX lookups
-  against a real `db_client` continuing past its 16-bit counter limit
+  against a real `db_client` continuing past its 32-bit counter limit
   (`test_032`), an answer delivered during the `db_call` publish still
   paired with its request (`test_033`), and a failed publish leaving no
   pending request behind (`test_034`). A TM frame's metadata, without

@@ -38,13 +38,14 @@ class sdls_header_parser(gr.basic_block):
         """
         Args:
             msg (pmt_pair): PDU with metadata dict and u8vector payload:
-                SPI (2 bytes) || IV (the 2-byte SDLS counter) || data.
+                SPI (2 bytes) || IV (the 4-byte SDLS counter) || data.
 
         Publishes:
             "out" (pmt_pair): PDU with the input metadata plus
                 sdls.security_header:
                     spi, security_param_index (int): the SPI.
-                    sdls_counter, initialization_vector (int): the IV.
+                    sdls_counter, initialization_vector (uint64): the IV; a
+                        PMT long is only 32 bits signed on Windows.
                 Other keys under `sdls` are kept. Payload: the data after
                 the header, (encrypted) data and MAC as they are.
 
@@ -70,9 +71,10 @@ class sdls_header_parser(gr.basic_block):
             sdls = sdls if pmt.is_dict(sdls) and not pmt.eq(sdls, pmt.PMT_NIL) else pmt.make_dict()
             header = pmt.dict_ref(sdls, SECURITY_HEADER, pmt.PMT_NIL)
             header = header if pmt.is_dict(header) and not pmt.eq(header, pmt.PMT_NIL) else pmt.make_dict()
-            for key, value in (("spi", spi), ("security_param_index", spi), ("sdls_counter", counter),
-                               ("initialization_vector", counter)):
-                header = pmt.dict_add(header, pmt.intern(key), pmt.from_long(value))
+            for key, value in (("spi", pmt.from_long(spi)), ("security_param_index", pmt.from_long(spi)),
+                               ("sdls_counter", pmt.from_uint64(counter)),
+                               ("initialization_vector", pmt.from_uint64(counter))):
+                header = pmt.dict_add(header, pmt.intern(key), value)
             meta = pmt.dict_add(meta, SDLS, pmt.dict_add(sdls, SECURITY_HEADER, header))
 
             data = payload[HEADER_BYTES:]

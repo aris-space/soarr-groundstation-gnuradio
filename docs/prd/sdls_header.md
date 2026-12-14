@@ -3,7 +3,7 @@
 ## Purpose
 
 Builds and prepends the CCSDS 355.0-B-1 SDLS Security Header
-(`spi (2 bytes) || sdls_counter (2 bytes)`) to a PDU's payload. The last
+(`spi (2 bytes) || sdls_counter (4 bytes)`) to a PDU's payload. The last
 of the three SDLS-layer steps on TX, after encryption and
 authentication — see [architecture.md](../architecture.md).
 
@@ -27,14 +27,14 @@ consume it but never remove it.
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `in` | input | PDU: `(metadata_dict . payload_u8vector)`. Metadata must include `spi` and `sdls_counter` (each a symbol hex string, u8vector, or non-negative integer — see Behavior), checked at the top level first, falling back to `sdls.security_header.<key>` only if the top-level key is absent. | `pmt.cons({spi: "1234", sdls_counter: "AABB"}, u8vector(payload))` |
-| `out` | output | PDU: `(metadata_dict . header‖payload_u8vector)`. `spi` and `sdls_counter` are removed from the metadata; everything else passes through unchanged. | `pmt.cons({}, u8vector([0x12, 0x34, 0xAA, 0xBB, ...payload]))` |
+| `in` | input | PDU: `(metadata_dict . payload_u8vector)`. Metadata must include `spi` and `sdls_counter` (each a symbol hex string, u8vector, or non-negative integer — see Behavior), checked at the top level first, falling back to `sdls.security_header.<key>` only if the top-level key is absent. | `pmt.cons({spi: "1234", sdls_counter: "AABBCCDD"}, u8vector(payload))` |
+| `out` | output | PDU: `(metadata_dict . header‖payload_u8vector)`. `spi` and `sdls_counter` are removed from the metadata; everything else passes through unchanged. | `pmt.cons({}, u8vector([0x12, 0x34, 0xAA, 0xBB, 0xCC, 0xDD, ...payload]))` |
 
 ## Parameters
 
 | Name | Type | Default | Notes |
 |---|---|---|---|
-| `iv_length_bytes` | int | `2` | Fixed byte width `sdls_counter` is padded/validated to. Must be `2` (`sdls_constants.SDLS_COUNTER_BYTES`) — the same constant sets the AES counter block width in `sdls_encryption`/`sdls_decryption` and `sdls_authentication`/`sdls_authentication_verify`, so any other value would desync the wire-transmitted field width from what TX/RX actually use cryptographically. Validated in `__init__` (raises `ValueError` if not `2`); not GRC-exposed (the `make` template leaves it at its default, matching `bch_decoder`'s fixed `mode` parameter). |
+| `iv_length_bytes` | int | `4` | Fixed byte width `sdls_counter` is padded/validated to. Must be `4` (`sdls_constants.SDLS_COUNTER_BYTES`) — the same constant sets the AES counter block width in `sdls_encryption`/`sdls_decryption` and `sdls_authentication`/`sdls_authentication_verify`, so any other value would desync the wire-transmitted field width from what TX/RX actually use cryptographically. Validated in `__init__` (raises `ValueError` if not `4`); not GRC-exposed (the `make` template leaves it at its default, matching `bch_decoder`'s fixed `mode` parameter). |
 
 ## Behavior / edge cases / current error handling
 

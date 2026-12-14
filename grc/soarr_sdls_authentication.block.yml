@@ -4,7 +4,7 @@ category: '[Soarr]/Common/SDLS'
 
 templates:
   imports: from gnuradio import soarr
-  make: soarr.sdls_authentication(${authentication_state}, bytes.fromhex('{:028x}'.format(${nonce_hex})))
+  make: soarr.sdls_authentication(${authentication_state}, bytes.fromhex('{:016x}'.format(${nonce_hex})))
 
 parameters:
 - id: authentication_state
@@ -19,7 +19,7 @@ parameters:
   default: 0
 
 asserts:
-- ${ nonce_hex >= 0 and nonce_hex <= 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFF }
+- ${ nonce_hex >= 0 and nonce_hex <= 0xFFFFFFFFFFFFFFFF }
 
 inputs:
 - label: in
@@ -32,7 +32,7 @@ outputs:
   optional: 0
 
 documentation: |-
-  Appends a 16-byte AES-CMAC authentication tag (CCSDS 355.0-B-1 SDLS) computed over nonce + SDLS counter + payload.
+  Appends a 16-byte AES-CMAC authentication tag (CCSDS 355.0-B-1 SDLS) computed over the AES counter block (nonce + SDLS counter) + payload.
 
   Ports:
   - in: encrypted payload with auth_key and sdls_counter in the metadata, from sdls_encryption.

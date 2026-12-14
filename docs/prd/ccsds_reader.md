@@ -51,7 +51,7 @@ by anything in this repo.
 (parameter, or an override argument), and `sdls_type`, selected via an
 explicit `if`/`elif` chain covering every combination — always
 `tc_header` (5 bytes) + optional `csp_header` (6 bytes, if
-`data_type=1`) + optional `sdls_security_header` (4 bytes, if
+`data_type=1`) + optional `sdls_security_header` (6 bytes, if
 `sdls_type != 0`) + optional `encapsulation_header` (variable,
 1-8 bytes; only if `encapsulation_used` and `sdls_type` is `0` or `2`)
 + `data` (computed length) + optional
@@ -103,12 +103,9 @@ synthesizes `sdls_counter` by reusing the IV's own value.
 per-VCID counter field either; `fsn` (Frame Sequence Number) is reused
 for it.
 
-**`sdls_security_header`'s IV width is fixed, despite its own comment
-saying otherwise**: the field comment reads "Initialization Vector (16
-bits minimum, can be 8 or 16)," but the `BitStruct` itself hardcodes
-`Bits(16)` unconditionally, and `_sdls_header_length()` always returns
-`4` (2 bytes SPI + 2 bytes IV) — no code path implements the 8-bit IV
-variant the comment describes.
+**`sdls_security_header`'s width is fixed**: 6 bytes, SPI (2) and IV (4),
+from `sdls_constants`. `sdls_counter` and `initialization_vector` are
+published as uint64, since a PMT long is 32 bits signed on Windows.
 
 **Error handling** (compliant with
 [coding-standards.md](../coding-standards.md),

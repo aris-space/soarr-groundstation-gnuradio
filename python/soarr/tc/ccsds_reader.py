@@ -11,6 +11,7 @@ from gnuradio import gr
 import pmt
 
 from ..common import encapsulation_packet
+from ..common.sdls_constants import SDLS_COUNTER_BYTES, SPI_BYTES
 
 class ccsds_reader(gr.basic_block):
     """
@@ -89,12 +90,12 @@ class ccsds_reader(gr.basic_block):
 
     def sdls_security_header(self):
         """
-        SDLS Security Header according to CCSDS 355.0-B-1
-        Total: 4 bytes minimum (32 bits)
+        SDLS Security Header according to CCSDS 355.0-B-2
+        Total: 6 bytes (48 bits)
         """
         return BitStruct(
-            "security_param_index" / Bits(16),   # Security Parameter Index (16 bits)
-            "initialization_vector" / Bits(16),  # Initialization Vector (16 bits minimum, can be 8 or 16)
+            "security_param_index" / Bits(8 * SPI_BYTES),            # Security Parameter Index
+            "initialization_vector" / Bits(8 * SDLS_COUNTER_BYTES),  # Initialization Vector (the SDLS counter)
         )
 
     def sdls_security_trailer(self):
@@ -115,7 +116,7 @@ class ccsds_reader(gr.basic_block):
         return self.sdls_type in (1, 3)
 
     def _sdls_header_length(self) -> int:
-        return 4  # SPI (2 bytes) + IV (2 bytes)
+        return SPI_BYTES + SDLS_COUNTER_BYTES
 
     def tc_header(self):
         """
@@ -349,12 +350,12 @@ class ccsds_reader(gr.basic_block):
                 sdls_header = pmt.dict_add(
                     sdls_header,
                     pmt.intern("initialization_vector"),
-                    pmt.from_long(int(parsed.sdls_security_header.initialization_vector)),
+                    pmt.from_uint64(int(parsed.sdls_security_header.initialization_vector)),
                 )
                 sdls_header = pmt.dict_add(
                     sdls_header,
                     pmt.intern("sdls_counter"),
-                    pmt.from_long(int(parsed.sdls_security_header.initialization_vector)),
+                    pmt.from_uint64(int(parsed.sdls_security_header.initialization_vector)),
                 )
                 sdls_header = pmt.dict_add(
                     sdls_header,

@@ -18,7 +18,7 @@ class qa_sdls_encryption(gr_unittest.TestCase):
 
     def setUp(self):
         self.tb = gr.top_block()
-        self.block = sdls_encryption(encryption_state=True, nonce=b"\x00" * 14)
+        self.block = sdls_encryption(encryption_state=True, nonce=b"\x00" * 8)
         self.published = []
 
     def tearDown(self):
@@ -43,7 +43,7 @@ class qa_sdls_encryption(gr_unittest.TestCase):
             key_hex = "00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF"
         meta = pmt.make_dict()
         meta = pmt.dict_add(meta, pmt.intern("crypt_key"), pmt.intern(key_hex))
-        meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.from_long(counter))
+        meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.from_uint64(counter))
         return pmt.cons(meta, pmt.init_u8vector(len(payload_bytes), list(payload_bytes)))
 
     def _make_pdu_from_parts(self, meta, payload_obj):
@@ -97,8 +97,8 @@ class qa_sdls_encryption(gr_unittest.TestCase):
         expected = AES.new(
             bytes.fromhex(key_hex),
             AES.MODE_CTR,
-            nonce=b"\x00" * 14,
-            initial_value=counter,
+            nonce=bytes(8) + counter.to_bytes(4, "big"),
+            initial_value=0,
         ).encrypt(payload)
         self.assertEqual(out_payload, expected)
 
@@ -114,7 +114,7 @@ class qa_sdls_encryption(gr_unittest.TestCase):
         self.assertEqual(len(self.published), 0)
 
     def test_004_counter_overflow_no_output(self):
-        msg = self._make_pdu(bytes([1, 2, 3]), counter=65536)
+        msg = self._make_pdu(bytes([1, 2, 3]), counter=2**32)
 
         original_pub = self._capture_pub()
         try:
@@ -185,7 +185,7 @@ class qa_sdls_encryption(gr_unittest.TestCase):
 
     def test_009_nonce_validation_in_constructor(self):
         with self.assertRaises(ValueError):
-            sdls_encryption(nonce=b"\x00" * 13)
+            sdls_encryption(nonce=b"\x00" * 7)
 
     def test_010_nonce_type_validation_in_constructor(self):
         with self.assertRaises(TypeError):
@@ -231,8 +231,8 @@ class qa_sdls_encryption(gr_unittest.TestCase):
         recovered = AES.new(
             bytes.fromhex(key_hex),
             AES.MODE_CTR,
-            nonce=b"\x00" * 14,
-            initial_value=counter,
+            nonce=bytes(8) + counter.to_bytes(4, "big"),
+            initial_value=0,
         ).decrypt(ciphertext)
 
         self.assertEqual(recovered, plaintext)
@@ -287,6 +287,23 @@ class qa_sdls_encryption(gr_unittest.TestCase):
             self._restore_pub(original_pub)
 
         self.assertEqual(len(self.published), 0)
+
+
+    # Every 16-byte block of every message gets a keystream of its own: a
+    # message of zeros encrypts to the keystream itself, and none of its
+    # blocks may appear in another message's.
+    def test_016_messages_share_no_keystream(self):
+        blocks = []
+        for counter in (0, 1, 2, 2**31, 2**32 - 1):
+            self.published = []
+            original_pub = self._capture_pub()
+            try:
+                self.block.add_encryption(self._make_pdu(bytes(64), counter=counter))
+            finally:
+                self._restore_pub(original_pub)
+            keystream = bytes(pmt.u8vector_elements(pmt.cdr(self.published[0][1])))
+            blocks += [keystream[i:i + 16] for i in range(0, 64, 16)]
+        self.assertEqual(len(set(blocks)), 20)
 
 
 if __name__ == '__main__':

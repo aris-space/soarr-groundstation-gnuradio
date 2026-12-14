@@ -88,7 +88,7 @@ class qa_tc_frame_encoder(gr_unittest.TestCase):
     # The whole TX path from hierarchical blocks, recomputed bit for bit:
     # encapsulation, AES-CTR, CMAC, SDLS header, TC frame, FECF, CLTU.
     def test_002_full_tx_path(self):
-        nonce = bytes(range(1, 15))
+        nonce = bytes(range(1, 9))
         payload = bytes([0xDE, 0xAD, 0xBE, 0xEF])
 
         tc = pmt.make_dict()
@@ -121,11 +121,11 @@ class qa_tc_frame_encoder(gr_unittest.TestCase):
 
         counter = 0  # the key store's first SDLS counter and frame sequence number
         packet = encapsulation_packet.header_for_payload(len(payload)) + payload
-        ciphertext = AES.new(bytes.fromhex(TEST_CRYPT_KEY), AES.MODE_CTR, nonce=nonce,
-                             initial_value=counter).encrypt(packet)
+        ciphertext = AES.new(bytes.fromhex(TEST_CRYPT_KEY), AES.MODE_CTR, nonce=nonce + counter.to_bytes(4, "big"),
+                             initial_value=0).encrypt(packet)
         cmac = CMAC.new(bytes.fromhex(TEST_AUTH_KEY), ciphermod=AES)
-        cmac.update(nonce + counter.to_bytes(2, "big") + ciphertext)
-        data = (1).to_bytes(2, "big") + counter.to_bytes(2, "big") + ciphertext + cmac.digest()
+        cmac.update(nonce + counter.to_bytes(4, "big") + bytes(4) + ciphertext)
+        data = (1).to_bytes(2, "big") + counter.to_bytes(4, "big") + ciphertext + cmac.digest()
         frame = _tc_header(len(data), fsn=counter) + data
         frame += _crc16_ccitt_false(frame).to_bytes(2, "big")
         self.assertEqual(cltu, _cltu(frame))

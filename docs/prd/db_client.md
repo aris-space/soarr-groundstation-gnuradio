@@ -78,9 +78,9 @@ stored in `self._db` — `sdls_counter`/`vcid_counter` are served, then
 incremented in place (`entry["sdls_counter"] = ...`), so counters
 genuinely persist and monotonically increase across calls for the
 lifetime of the block instance (not reset per-call). `sdls_counter` is
-modeled as **16-bit** (`SDLS_COUNTER_MAX = 0xFFFF`) — it is transmitted
-as the 2-byte IV in `sdls_header`'s Security Header, and every SDLS block
-accepts exactly `0`–`65535`. `vcid_counter` is **8-bit**
+modeled as **32-bit** (`SDLS_COUNTER_MAX = 0xFFFFFFFF`) — it is transmitted
+as the 4-byte IV in `sdls_header`'s Security Header, and every SDLS block
+accepts exactly 0 to 2³²−1. `vcid_counter` is **8-bit**
 (`VCID_COUNTER_MAX = 0xFF`). A stored counter outside its range is
 rejected per request (logged at `error`, no publish).
 
@@ -173,7 +173,7 @@ None — this block is pure key/counter lookup, not a CCSDS-defined layer.
   `test_004`'s flat layout, with no explicit `SCID`/`SPI` field on the
   inner entries (`test_018`), and a mock-forced publish failure proven to
   be caught and dropped rather than raised through the real handler
-  (`test_019`), a stored `sdls_counter` above 16 bits refused
+  (`test_019`), a stored `sdls_counter` above 32 bits refused
   (`test_020`), an exhausted entry refused while another entry keeps
   being served (`test_021`), `db_request_id` echoed back when the
   query carries one and absent otherwise (`test_022`),

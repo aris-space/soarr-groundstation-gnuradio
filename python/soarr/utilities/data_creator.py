@@ -158,7 +158,7 @@ class data_creator(gr.basic_block):
             sdls_header = pmt.make_dict()
             sdls_header = pmt.dict_add(sdls_header, pmt.intern("spi"), pmt.from_long(self.spi))
             sdls_header = pmt.dict_add(sdls_header, pmt.intern("security_param_index"), pmt.from_long(self.spi))
-            sdls_header = pmt.dict_add(sdls_header, pmt.intern("sdls_counter"), pmt.from_long(self.sdls_counter))
+            sdls_header = pmt.dict_add(sdls_header, pmt.intern("sdls_counter"), pmt.from_uint64(self.sdls_counter))
             sdls = pmt.dict_add(sdls, pmt.intern("security_header"), sdls_header)
             msg_dict = pmt.dict_add(msg_dict, pmt.intern("sdls"), sdls)
 

@@ -852,12 +852,12 @@ entries:
             self.assertFalse(pmt.dict_has_key(pmt.car(out), pmt.intern("db_role")))
 
     # RX takes its counters from the received frame, so its lookups must
-    # keep working past the 16-bit counter limit of the RX database.
+    # keep working past the 32-bit counter limit of the RX database.
     def test_032_rx_lookups_continue_past_the_counter_limit(self):
         from gnuradio.soarr import db_client
 
         client = db_client(type=0)
-        client._db["341"]["1"]["sdls_counter"] = 0xFFFE
+        client._db["341"]["1"]["sdls_counter"] = 0xFFFFFFFE
         block = inject_db(role="rx")
         original_pub, published = self._capture_pub(block)
         original_client_pub, client_published = self._capture_pub(client)

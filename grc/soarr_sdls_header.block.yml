@@ -22,7 +22,7 @@ outputs:
   optional: 0
 
 documentation: |-
-  Prepends the CCSDS 355.0-B-1 SDLS security header: SPI (2 bytes) + IV (the 2-byte sdls_counter).
+  Prepends the CCSDS 355.0-B-1 SDLS security header: SPI (2 bytes) + IV (the 4-byte sdls_counter).
 
   Ports:
   - in: authenticated payload with spi and sdls_counter in the metadata, from sdls_authentication.

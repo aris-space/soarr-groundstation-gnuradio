@@ -52,7 +52,7 @@ class qa_sdls_header(gr_unittest.TestCase):
 
     def test_001_prepends_header_and_preserves_other_metadata(self):
         spi = bytes([0x12, 0x34])
-        sdls_counter = bytes([0xAA, 0xBB])
+        sdls_counter = bytes([0xAA, 0xBB, 0xCC, 0xDD])
         payload = bytes([0x01, 0x02, 0x03, 0x04])
         msg = self._make_pdu(
             payload,
@@ -93,11 +93,11 @@ class qa_sdls_header(gr_unittest.TestCase):
 
         self.assertEqual(len(self.published), 1)
         out_payload = bytes(pmt.u8vector_elements(pmt.cdr(self.published[0][1])))
-        self.assertEqual(out_payload, b"\x12\x00\xAA\x00" + payload)
+        self.assertEqual(out_payload, b"\x12\x00\xAA\x00\x00\x00" + payload)
 
     def test_003_too_long_spi_emits_no_output(self):
         spi = bytes([0x01, 0x02, 0x03])
-        sdls_counter = bytes([0xAA, 0xBB])
+        sdls_counter = bytes([0xAA, 0xBB, 0xCC, 0xDD])
         payload = bytes([0x10, 0x20])
         msg = self._make_pdu(payload, spi=spi, sdls_counter=sdls_counter)
 
@@ -139,7 +139,7 @@ class qa_sdls_header(gr_unittest.TestCase):
 
     def test_006_too_long_iv_emits_no_output(self):
         spi = bytes([0x12, 0x34])
-        sdls_counter = bytes([0xAA, 0xBB, 0xCC])
+        sdls_counter = bytes([0xAA, 0xBB, 0xCC, 0xDD, 0xEE])
         payload = bytes([0x10, 0x20])
         msg = self._make_pdu(payload, spi=spi, sdls_counter=sdls_counter)
 
@@ -181,7 +181,7 @@ class qa_sdls_header(gr_unittest.TestCase):
         meta = pmt.dict_add(
             meta,
             pmt.intern("sdls_counter"),
-            pmt.init_u8vector(2, [0xAA, 0xBB]),
+            pmt.init_u8vector(4, [0xAA, 0xBB, 0xCC, 0xDD]),
         )
         meta = pmt.dict_add(meta, pmt.intern("frame_id"), pmt.from_long(11))
         payload = pmt.init_u8vector(3, [0x01, 0x02, 0x03])
@@ -203,12 +203,12 @@ class qa_sdls_header(gr_unittest.TestCase):
         self.assertFalse(pmt.dict_has_key(out_meta, pmt.intern("sdls_counter")))
 
         out_payload = bytes(pmt.u8vector_elements(pmt.cdr(out_msg)))
-        self.assertEqual(out_payload, b"\x12\x34\xAA\xBB\x01\x02\x03")
+        self.assertEqual(out_payload, b"\x12\x34\xAA\xBB\xCC\xDD\x01\x02\x03")
 
     def test_010_integer_spi_is_supported(self):
         meta = pmt.make_dict()
         meta = pmt.dict_add(meta, pmt.intern("spi"), pmt.from_long(1))
-        meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.intern("AABB"))
+        meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.intern("AABBCCDD"))
         payload = pmt.init_u8vector(2, [0x10, 0x20])
         msg = pmt.cons(meta, payload)
 
@@ -220,18 +220,14 @@ class qa_sdls_header(gr_unittest.TestCase):
 
         self.assertEqual(len(self.published), 1)
         out_payload = bytes(pmt.u8vector_elements(pmt.cdr(self.published[0][1])))
-        self.assertEqual(out_payload, b"\x00\x01\xAA\xBB\x10\x20")
+        self.assertEqual(out_payload, b"\x00\x01\xAA\xBB\xCC\xDD\x10\x20")
 
-    # Additional: iv_length_bytes must be exactly 2, matching the fixed
-    # 2-byte counter width sdls_encryption/sdls_authentication actually
-    # use (a 14-byte nonce leaves exactly 2 bytes of a 16-byte AES block
-    # for the counter; sdls_authentication hardcodes counter.to_bytes(2,
-    # ...) directly) - any other value would make the wire-transmitted
-    # sdls_counter field width disagree with what TX/RX actually used
-    # cryptographically. Any value other than 2 is rejected, not just
-    # values outside the GRC yaml's old 0-16 range.
-    def test_011_iv_length_bytes_other_than_2_raises_at_construction(self):
-        for invalid_value in (0, 1, 3, 4, 16, -1, 17):
+    # Additional: iv_length_bytes must be exactly the 4-byte counter width
+    # sdls_encryption/sdls_authentication build their counter block from -
+    # any other value would make the transmitted field disagree with what
+    # TX/RX actually used cryptographically.
+    def test_011_iv_length_bytes_other_than_4_raises_at_construction(self):
+        for invalid_value in (0, 1, 2, 3, 5, 16, -1, 17):
             with self.assertRaises(ValueError):
                 sdls_header(iv_length_bytes=invalid_value)
 
@@ -240,7 +236,7 @@ class qa_sdls_header(gr_unittest.TestCase):
     # dropped - not left to raise out of the real message handler.
     def test_012_internal_build_failure_is_dropped_not_raised(self):
         spi = bytes([0x12, 0x34])
-        sdls_counter = bytes([0xAA, 0xBB])
+        sdls_counter = bytes([0xAA, 0xBB, 0xCC, 0xDD])
         payload = bytes([0x01, 0x02, 0x03])
         msg = self._make_pdu(payload, spi=spi, sdls_counter=sdls_counter)
 

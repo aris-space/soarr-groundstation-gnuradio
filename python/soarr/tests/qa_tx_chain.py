@@ -67,7 +67,7 @@ REAL_CHAIN_VCID_COUNTER = 0x56
 REAL_CHAIN_PAYLOAD = bytes([0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02])
 TC_HEADER_BYTES = 5
 MAC_BYTES = 16
-DEFAULT_NONCE = b"\x00" * 14
+DEFAULT_NONCE = bytes(8)
 
 
 def _crc16_ccitt(data):
@@ -96,7 +96,7 @@ class layout(gr.top_block):
         # Row 2: SDLS protection path
         self.sdls_encryption = sdls_encryption(encryption_state=LAYOUT_SDLS_ENABLED)
         self.sdls_authentication = sdls_authentication(authentication_state=LAYOUT_SDLS_ENABLED)
-        self.sdls_header = sdls_header(iv_length_bytes=2)
+        self.sdls_header = sdls_header()
 
         # Row 3: TC framing path
         self.tc_primary_header = tc_primary_header(scid=LAYOUT_TC_SCID, vcid=LAYOUT_TC_VCID)
@@ -398,7 +398,7 @@ class qa_tx_chain(gr_unittest.TestCase):
         SDLS_COUNTER = 0
         PAYLOAD_BYTES = bytes([0x55, 0x66, 0x77])
 
-        block = sdls_header(iv_length_bytes=2)
+        block = sdls_header()
         captured = []
         original_pub = self._capture_specific_port(block, "out", captured)
 
@@ -422,7 +422,7 @@ class qa_tx_chain(gr_unittest.TestCase):
 
         self.assertTrue(pmt.dict_has_key(out_meta, pmt.intern("frame_id")))
         self.assertFalse(pmt.dict_has_key(out_meta, pmt.intern("spi")))
-        self.assertEqual(out_bytes, SPI_BYTES + SDLS_COUNTER.to_bytes(2, byteorder="big") + PAYLOAD_BYTES)
+        self.assertEqual(out_bytes, SPI_BYTES + SDLS_COUNTER.to_bytes(4, byteorder="big") + PAYLOAD_BYTES)
 
     def test_006_sdls_encryption_real_handler(self):
         """Verify the real SDLS encryption block encrypts with AES-CTR and removes the key from metadata."""
@@ -432,10 +432,10 @@ class qa_tx_chain(gr_unittest.TestCase):
         COUNTER = 23
         PAYLOAD_BYTES = bytes([0x10, 0x20, 0x30, 0x40, 0x50])
 
-        block = sdls_encryption(encryption_state=True, nonce=b"\x00" * 14)
+        block = sdls_encryption(encryption_state=True, nonce=bytes(8))
         captured = []
         original_pub = self._capture_specific_port(block, "out", captured)
-        expected_ciphertext = AES.new(KEY_BYTES, AES.MODE_CTR, nonce=b"\x00" * 14, initial_value=COUNTER).encrypt(PAYLOAD_BYTES)
+        expected_ciphertext = AES.new(KEY_BYTES, AES.MODE_CTR, nonce=bytes(8) + COUNTER.to_bytes(4, "big"), initial_value=0).encrypt(PAYLOAD_BYTES)
 
         meta = pmt.make_dict()
         meta = pmt.dict_add(meta, pmt.intern("crypt_key"), pmt.intern(KEY_BYTES.hex().upper()))
@@ -469,10 +469,10 @@ class qa_tx_chain(gr_unittest.TestCase):
         COUNTER = 31
         PAYLOAD_BYTES = bytes([0xA1, 0xB2, 0xC3, 0xD4])
 
-        block = sdls_authentication(authentication_state=True, nonce=b"\x00" * 14)
+        block = sdls_authentication(authentication_state=True, nonce=bytes(8))
         captured = []
         original_pub = self._capture_specific_port(block, "out", captured)
-        mac_input = b"\x00" * 14 + COUNTER.to_bytes(2, byteorder="big", signed=False) + PAYLOAD_BYTES
+        mac_input = bytes(8) + COUNTER.to_bytes(4, "big") + bytes(4) + PAYLOAD_BYTES
         expected_tag = CMAC.new(KEY_BYTES, ciphermod=AES)
         expected_tag.update(mac_input)
         expected_tag_bytes = expected_tag.digest()
@@ -691,13 +691,13 @@ class qa_tx_chain(gr_unittest.TestCase):
         # This chain's overhead is fixed and deterministic for this
         # payload/config: +2 (encapsulation_header) +16
         # (sdls_authentication's CMAC tag) +4 (sdls_header's 2-byte SPI +
-        # iv_length_bytes=2 counter) +5 (tc_primary_header) +2
+        # 4-byte counter) +5 (tc_primary_header) +2
         # (crc_append's 16-bit FECF) - sdls_encryption/lfsr_scrambler
         # don't change length. bch_encoder then encodes it into
         # ceil(encoded_length / 7) 8-byte codewords, and cltu_framer wraps
         # all of them into one CLTU (2-byte start + codewords + 8-byte
         # tail, CCSDS 231.0-B-4 Figure 5-1).
-        ENCODED_FRAME_LENGTH = len(PAYLOAD_BYTES) + 2 + 16 + 4 + 5 + 2
+        ENCODED_FRAME_LENGTH = len(PAYLOAD_BYTES) + 2 + 16 + 6 + 5 + 2
         EXPECTED_CODEWORDS = -(-ENCODED_FRAME_LENGTH // 7)
         self.assertEqual(len(captured), 1)
         self.assertEqual(len(pmt.u8vector_elements(pmt.cdr(captured[0]))), 2 + 8 * EXPECTED_CODEWORDS + 8)
@@ -769,14 +769,14 @@ class qa_tx_chain(gr_unittest.TestCase):
 
         sdls_start = TC_HEADER_BYTES
         spi = int.from_bytes(frame[sdls_start:sdls_start + 2], "big")
-        sdls_counter = int.from_bytes(frame[sdls_start + 2:sdls_start + 4], "big")
+        sdls_counter = int.from_bytes(frame[sdls_start + 2:sdls_start + 6], "big")
         # sdls_header: nested spi and sdls_counter.
         self.assertEqual(spi, REAL_CHAIN_SPI)
         self.assertEqual(sdls_counter, REAL_CHAIN_SDLS_COUNTER)
 
-        protected = frame[sdls_start + 4:-CRC_APPEND_NUM_BITS // 8]
+        protected = frame[sdls_start + 6:-CRC_APPEND_NUM_BITS // 8]
         ciphertext, mac = protected[:-MAC_BYTES], protected[-MAC_BYTES:]
-        counter_block = DEFAULT_NONCE + REAL_CHAIN_SDLS_COUNTER.to_bytes(2, "big")
+        counter_block = DEFAULT_NONCE + REAL_CHAIN_SDLS_COUNTER.to_bytes(4, "big") + bytes(4)
 
         # sdls_authentication: tag computed with the nested sdls_counter.
         cmac = CMAC.new(bytes.fromhex(TEST_AUTH_KEY), ciphermod=AES)
@@ -785,7 +785,7 @@ class qa_tx_chain(gr_unittest.TestCase):
 
         # sdls_encryption: encrypted with the nested sdls_counter.
         cipher = AES.new(bytes.fromhex(TEST_CRYPT_KEY), AES.MODE_CTR,
-                         nonce=DEFAULT_NONCE, initial_value=REAL_CHAIN_SDLS_COUNTER)
+                         nonce=DEFAULT_NONCE + REAL_CHAIN_SDLS_COUNTER.to_bytes(4, "big"), initial_value=0)
         expected_packet = encapsulation_packet.header_for_payload(len(REAL_CHAIN_PAYLOAD)) + REAL_CHAIN_PAYLOAD
         self.assertEqual(cipher.decrypt(ciphertext), expected_packet)
 

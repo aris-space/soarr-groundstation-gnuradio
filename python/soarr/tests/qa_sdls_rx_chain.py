@@ -16,7 +16,7 @@ from gnuradio.soarr import (ccsds_reader, encapsulation_header, encapsulation_pa
 AUTH_KEY = "FFEEDDCCBBAA99887766554433221100FFEEDDCCBBAA99887766554433221100"
 CRYPT_KEY = "00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF"
 SPI = 1
-COUNTER = 42
+COUNTER = 2**31 + 42  # more than a PMT long holds on Windows
 
 
 class qa_sdls_rx_chain(gr_unittest.TestCase):
@@ -38,7 +38,7 @@ class qa_sdls_rx_chain(gr_unittest.TestCase):
     def _meta(self, **keys):
         meta = pmt.make_dict()
         for key, value in keys.items():
-            value = pmt.intern(value) if isinstance(value, str) else pmt.from_long(value)
+            value = pmt.intern(value) if isinstance(value, str) else pmt.from_uint64(value)
             meta = pmt.dict_add(meta, pmt.intern(key), value)
         return meta
 
@@ -51,7 +51,7 @@ class qa_sdls_rx_chain(gr_unittest.TestCase):
         (msg,) = self._call(sdls_authentication(), "add_authentication", msg)
         protected = bytes(pmt.u8vector_elements(pmt.cdr(msg)))  # (cipher)text + 16-byte tag
 
-        body = SPI.to_bytes(2, "big") + COUNTER.to_bytes(2, "big") + protected
+        body = SPI.to_bytes(2, "big") + COUNTER.to_bytes(4, "big") + protected
         tfph = ccsds_reader().tc_header().build(dict(
             tfvn=0, bypass_flag=0, control_flag=0, reserve=0, scid=0x155, vcid=0,
             frame_length=5 + len(body) + 2 - 1, fsn=0))

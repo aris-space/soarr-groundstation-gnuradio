@@ -179,7 +179,7 @@ class qa_ccsds_reader(gr_unittest.TestCase):
 
                 encrypted = bytes([0x9C, 0x41, 0x07, 0xE3]) + bytes(range(20))  # encrypted header + data
                 trailer = bytes(16) if sdls_type == 3 else None  # sdls_type 1: no MAC trailer
-                frame_length = 5 + 4 + len(encrypted) + (16 if trailer else 0) + 2 - 1
+                frame_length = 5 + 6 + len(encrypted) + (16 if trailer else 0) + 2 - 1
                 packet = instance.ccsds_message().build(dict(
                     tc_header=dict(tfvn=0, bypass_flag=0, control_flag=0, reserve=0,
                                    scid=0x155, vcid=0, frame_length=frame_length, fsn=0),
@@ -235,7 +235,7 @@ class qa_ccsds_reader(gr_unittest.TestCase):
         """Build a full CCSDS packet and verify decode_ccsds publishes parsed metadata plus payload bytes."""
         payload_bytes = bytes([0xDE, 0xAD, 0xBE, 0xEF])
         sdls_trailer = bytes([0xA5] * 16)
-        total_length = 5 + 6 + 4 + 4 + len(payload_bytes) + 16 + 2
+        total_length = 5 + 6 + 6 + 4 + len(payload_bytes) + 16 + 2
         frame_length = total_length - 1
 
         # Authentication only: the encapsulation header is plaintext and parsed here

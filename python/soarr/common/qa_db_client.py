@@ -164,7 +164,7 @@ entries:
         SPI = 1
 
         # sdls_counter is the 2-byte IV on the wire (sdls_header).
-        SDLS_COUNTER_MAX = 0xFFFF
+        SDLS_COUNTER_MAX = 0xFFFFFFFF
         VCID_COUNTER_MAX = 0xFF
 
         # Force counters to maximum values.
@@ -372,7 +372,7 @@ entries:
         VCID = 0x155
         SPI = 1
 
-        SDLS_COUNTER_MAX = 0xFFFF
+        SDLS_COUNTER_MAX = 0xFFFFFFFF
         VCID_COUNTER_MAX = 0xFF
 
         # Force counters to maximum values.
@@ -405,7 +405,7 @@ entries:
         VCID = 0x155
         SPI = 1
 
-        SDLS_COUNTER_MAX = 0xFFFF
+        SDLS_COUNTER_MAX = 0xFFFFFFFF
         VCID_COUNTER_MAX = 0xFF
 
         # Force counters to maximum values.
@@ -551,14 +551,14 @@ entries:
             self._restore_pub(block, original_pub)
 
     # sdls_counter is carried on the wire as the 2-byte SDLS IV, so a
-    # stored value above 16 bits can never be transmitted and is refused.
+    # stored value above 32 bits can never be transmitted and is refused.
     def test_020_sdls_counter_above_16_bits_is_refused(self):
         yaml_content = """
 entries:
   "a":
     SCID: 341
     SPI: 1
-    sdls_counter: 65536
+    sdls_counter: 4294967296
 """
         with tempfile.TemporaryDirectory() as tmp_dir:
             yaml_path = Path(tmp_dir) / "db.yaml"
@@ -581,7 +581,7 @@ entries:
   "a":
     SCID: 341
     SPI: 1
-    sdls_counter: 65535
+    sdls_counter: 4294967295
   "b":
     SCID: 341
     SPI: 2
@@ -594,14 +594,14 @@ entries:
             block = db_client(type=1, yaml_path=str(yaml_path))
             original_pub, published = self._capture_pub(block)
             try:
-                block.make_db_call(self._build_query(341, 1))  # serves 65535
+                block.make_db_call(self._build_query(341, 1))  # serves 4294967295
                 block.make_db_call(self._build_query(341, 1))  # refused
                 block.make_db_call(self._build_query(341, 2))  # served
             finally:
                 self._restore_pub(block, original_pub)
 
         self.assertEqual(len(published), 2)
-        self.assertEqual(self._meta_int(pmt.car(published[0][1]), "sdls_counter"), 65535)
+        self.assertEqual(self._meta_int(pmt.car(published[0][1]), "sdls_counter"), 4294967295)
         self.assertEqual(self._meta_int(pmt.car(published[1][1]), "spi"), 2)
         self.assertEqual(self._meta_int(pmt.car(published[1][1]), "sdls_counter"), 7)
 
@@ -670,7 +670,7 @@ entries:
     def test_026_rx_lookup_does_not_count(self):
         block = db_client(type=0)
         entry = block._db["341"]["1"]
-        entry["sdls_counter"] = 0xFFFF
+        entry["sdls_counter"] = 0xFFFFFFFF
 
         rx_query = self._build_query(341, 1)
         rx_query = pmt.cons(pmt.dict_add(pmt.car(rx_query), pmt.intern("db_role"), pmt.intern("rx")),
@@ -686,7 +686,7 @@ entries:
             self._restore_pub(block, original_pub)
 
         self.assertEqual(len(published), 3)  # one TX answer, two RX answers
-        self.assertEqual(entry["sdls_counter"], 0xFFFF)
+        self.assertEqual(entry["sdls_counter"], 0xFFFFFFFF)
         self.assertEqual(entry["vcid_counter"], 1)  # only the TX lookup advanced it
         crypt_key = pmt.dict_ref(pmt.car(published[2][1]), pmt.intern("crypt_key"), pmt.PMT_NIL)
         self.assertEqual(pmt.symbol_to_string(crypt_key), TEST_CRYPT_KEY)

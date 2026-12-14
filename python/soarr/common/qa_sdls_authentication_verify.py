@@ -20,7 +20,7 @@ class qa_sdls_authentication_verify(gr_unittest.TestCase):
 
     def setUp(self):
         self.tb = gr.top_block()
-        self.block = sdls_authentication_verify(authentication_state=True, nonce=b"\x00" * 14)
+        self.block = sdls_authentication_verify(authentication_state=True, nonce=b"\x00" * 8)
         self.published = []
 
     def tearDown(self):
@@ -45,21 +45,21 @@ class qa_sdls_authentication_verify(gr_unittest.TestCase):
             key_hex = "00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF"
         meta = pmt.make_dict()
         meta = pmt.dict_add(meta, pmt.intern("auth_key"), pmt.intern(key_hex))
-        meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.from_long(counter))
+        meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.from_uint64(counter))
         return pmt.cons(meta, pmt.init_u8vector(len(payload_bytes), list(payload_bytes)))
 
     def _make_pdu_from_parts(self, meta, payload_obj):
         return pmt.cons(meta, payload_obj)
 
     def _make_tagged_payload(self, key_hex, counter, payload):
-        counter_bytes = (b"\x00" * 14) + counter.to_bytes(2, byteorder="big", signed=False)
+        counter_bytes = bytes(8) + counter.to_bytes(4, byteorder="big", signed=False) + bytes(4)
         cobj = CMAC.new(bytes.fromhex(key_hex), ciphermod=AES)
         cobj.update(counter_bytes + payload)
         tag = cobj.digest()
         return payload + tag
 
     def _make_trailer_tag(self, key_hex, counter, payload):
-        counter_bytes = (b"\x00" * 14) + counter.to_bytes(2, byteorder="big", signed=False)
+        counter_bytes = bytes(8) + counter.to_bytes(4, byteorder="big", signed=False) + bytes(4)
         cobj = CMAC.new(bytes.fromhex(key_hex), ciphermod=AES)
         cobj.update(counter_bytes + payload)
         return cobj.digest()
@@ -141,7 +141,7 @@ class qa_sdls_authentication_verify(gr_unittest.TestCase):
         self.assertEqual(len(self.published), 0)
 
     def test_004_counter_overflow_no_output(self):
-        msg = self._make_pdu(bytes([1, 2, 3]), counter=65536)
+        msg = self._make_pdu(bytes([1, 2, 3]), counter=2**32)
 
         original_pub = self._capture_pub()
         try:
@@ -244,7 +244,7 @@ class qa_sdls_authentication_verify(gr_unittest.TestCase):
 
     def test_011_nonce_validation_in_constructor(self):
         with self.assertRaises(ValueError):
-            sdls_authentication_verify(nonce=b"\x00" * 13)
+            sdls_authentication_verify(nonce=b"\x00" * 7)
 
     def test_012_nonce_type_validation_in_constructor(self):
         with self.assertRaises(TypeError):
@@ -259,7 +259,7 @@ class qa_sdls_authentication_verify(gr_unittest.TestCase):
 
         meta = pmt.make_dict()
         meta = pmt.dict_add(meta, pmt.intern("auth_key"), pmt.intern(key_hex))
-        meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.from_long(counter))
+        meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.from_uint64(counter))
         meta = pmt.dict_add(meta, pmt.intern("encapsulation_header"), self._encap_meta())
         sdls_meta = pmt.make_dict()
         sdls_meta = pmt.dict_add(sdls_meta, pmt.intern("security_trailer"), pmt.init_u8vector(len(tag), list(tag)))
@@ -288,7 +288,7 @@ class qa_sdls_authentication_verify(gr_unittest.TestCase):
 
         meta = pmt.make_dict()
         meta = pmt.dict_add(meta, pmt.intern("auth_key"), pmt.intern(key_hex))
-        meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.from_long(counter))
+        meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.from_uint64(counter))
         meta = pmt.dict_add(meta, pmt.intern("encapsulation_header"), self._encap_meta())
         sdls_meta = pmt.make_dict()
         sdls_meta = pmt.dict_add(sdls_meta, pmt.intern("security_trailer"), pmt.init_u8vector(len(tag), list(tag)))

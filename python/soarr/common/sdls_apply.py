@@ -36,11 +36,11 @@ class sdls_apply(gr.hier_block2):
         Args:
             mode (int): 1 = encryption only, 2 = authentication only,
                 3 = both - the values of ccsds_reader's sdls_type on RX.
-            nonce (bytes): the fixed 14-byte nonce both the encryption and
+            nonce (bytes): the fixed 8-byte nonce both the encryption and
                 the MAC use; RX must be configured with the same value.
 
         Raises:
-            ValueError: mode is not 1, 2 or 3, or nonce is not 14 bytes.
+            ValueError: mode is not 1, 2 or 3, or nonce is not 8 bytes.
             TypeError: nonce is not bytes-like.
         """
         gr.hier_block2.__init__(self, "SDLS Apply", gr.io_signature(0, 0, 0), gr.io_signature(0, 0, 0))

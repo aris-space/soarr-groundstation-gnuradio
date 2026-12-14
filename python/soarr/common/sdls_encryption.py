@@ -13,7 +13,7 @@ import pmt
 from Crypto.Cipher import AES
 
 
-from .sdls_constants import NONCE_LEN, SDLS_COUNTER_MAX as COUNTER_MAX, SDLS_COUNTER_MIN as COUNTER_MIN
+from .sdls_constants import NONCE_LEN, SDLS_COUNTER_MAX as COUNTER_MAX, SDLS_COUNTER_MIN as COUNTER_MIN, message_prefix
 
 class sdls_encryption(gr.basic_block):
     """
@@ -32,14 +32,14 @@ class sdls_encryption(gr.basic_block):
             encryption_state (bool): if False, add_encryption becomes a
                 passthrough after its shape checks - no validation; only
                 `crypt_key` is removed from the metadata.
-            nonce (bytes): fixed 14-byte value combined with the
-                per-message sdls_counter into one 16-byte AES-CTR counter
-                block. Never transmitted - RX's sdls_decryption must be
+            nonce (bytes): fixed 8-byte value combined with the
+                per-message sdls_counter and a block counter into the
+                16-byte AES-CTR counter block (see sdls_constants). Never transmitted - RX's sdls_decryption must be
                 configured with the identical value out-of-band.
 
         Raises:
             TypeError: nonce is not bytes-like.
-            ValueError: nonce is not exactly 14 bytes.
+            ValueError: nonce is not exactly 8 bytes.
         """
         gr.basic_block.__init__(self,
             name="SDLS Encryption",
@@ -104,7 +104,7 @@ class sdls_encryption(gr.basic_block):
             dict_msg (pmt_dict): PDU metadata dict.
 
         Returns:
-            int | None: sdls_counter in range 0-65535, checked first at
+            int | None: sdls_counter in range 0 to 2^32-1, checked first at
                 dict_msg["sdls_counter"], falling back to
                 dict_msg["sdls"]["security_header"]["sdls_counter"] only
                 if the top-level key is absent. None if neither is
@@ -147,7 +147,7 @@ class sdls_encryption(gr.basic_block):
         """
         Args:
             key (bytes): 32-byte AES-256 key.
-            counter (int): sdls_counter, 0-65535.
+            counter (int): sdls_counter, 0 to 2^32-1.
             payload (bytes): plaintext to encrypt.
 
         Returns:
@@ -157,15 +157,8 @@ class sdls_encryption(gr.basic_block):
             ValueError: self.nonce or counter is out of range (defensive
                 - both are already validated before this is called).
         """
-        # AES-CTR state is nonce (14 bytes) + 2-byte initial counter value.
-        if len(self.nonce) != NONCE_LEN:
-            raise ValueError(f"nonce must be exactly {NONCE_LEN} bytes")
-
-        if counter < COUNTER_MIN or counter > COUNTER_MAX:
-            raise ValueError(f"sdls_counter must be in range {COUNTER_MIN}..{COUNTER_MAX}")
-
-        # Encrypt the payload using AES-256 in CTR mode
-        cipher = AES.new(key, AES.MODE_CTR, nonce=self.nonce, initial_value=counter)
+        # The rest of the 16-byte counter block is the block counter, from 0.
+        cipher = AES.new(key, AES.MODE_CTR, nonce=message_prefix(self.nonce, counter), initial_value=0)
         ciphertext = cipher.encrypt(payload)
 
         return ciphertext

@@ -32,7 +32,7 @@ The three blocks stay in the tree for debugging and custom chains.
 | Name | Type | Default | Notes |
 |---|---|---|---|
 | `mode` | int | `3` | `1` = encryption only, `2` = authentication only, `3` = both — the same values as `ccsds_reader`'s `sdls_type`, so TX and RX settings match one to one. There is no "none": without SDLS the block is left out. Any other value raises `ValueError`. |
-| `nonce` | bytes | `b"\x00" * 14` | The fixed 14-byte nonce both the encryption and the MAC use (never transmitted; RX needs the same value). Validated by the inner blocks (`TypeError`/`ValueError`). GRC takes it as the integer `nonce_hex`, like the individual SDLS blocks. |
+| `nonce` | bytes | `b"\x00" * 8` | The fixed 8-byte nonce both the encryption and the MAC use (never transmitted; RX needs the same value). Validated by the inner blocks (`TypeError`/`ValueError`). GRC takes it as the integer `nonce_hex`, like the individual SDLS blocks. |
 
 The IV width is not a parameter: `sdls_header` keeps its default,
 `sdls_constants.SDLS_COUNTER_BYTES`.

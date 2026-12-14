@@ -13,7 +13,7 @@ from Crypto.Hash import CMAC
 from Crypto.Cipher import AES
 
 from . import encapsulation_packet
-from .sdls_constants import NONCE_LEN, SDLS_COUNTER_BYTES, SDLS_COUNTER_MAX as COUNTER_MAX, SDLS_COUNTER_MIN as COUNTER_MIN
+from .sdls_constants import NONCE_LEN, SDLS_COUNTER_MAX as COUNTER_MAX, SDLS_COUNTER_MIN as COUNTER_MIN, initial_counter_block
 
 
 TAG_LEN = 16
@@ -25,7 +25,7 @@ class sdls_authentication_verify(gr.basic_block):
 
     Reads the key (`auth_key`) and per-message counter (`sdls_counter`)
     from the input PDU's metadata dict, recomputes the AES-CMAC tag over
-    (nonce || counter || payload), and only republishes the payload if it
+    (AES counter block || payload), and only republishes the payload if it
     matches the tag supplied with the message. Removes `auth_key` from
     the outgoing metadata.
     """
@@ -36,14 +36,14 @@ class sdls_authentication_verify(gr.basic_block):
                 a passthrough after its shape checks - no key/counter
                 extraction, no tag verification; only `auth_key` is
                 removed from the metadata.
-            nonce (bytes): fixed 14-byte value combined with the
+            nonce (bytes): fixed 8-byte value combined with the
                 per-message sdls_counter into the 16-byte block used to
                 recompute the CMAC tag. Must match sdls_authentication's
                 own nonce out-of-band, or every tag fails to verify.
 
         Raises:
             TypeError: nonce is not bytes-like.
-            ValueError: nonce is not exactly 14 bytes.
+            ValueError: nonce is not exactly 8 bytes.
         """
         gr.basic_block.__init__(self,
             name="sdls_authentication_verify",
@@ -104,7 +104,7 @@ class sdls_authentication_verify(gr.basic_block):
             dict_msg (pmt_dict): PDU metadata dict.
 
         Returns:
-            int | None: sdls_counter in range 0-65535, checked first at
+            int | None: sdls_counter in range 0 to 2^32-1, checked first at
                 dict_msg["sdls_counter"], falling back to
                 dict_msg["sdls"]["security_header"]["sdls_counter"] only
                 if the top-level key is genuinely absent. None if neither
@@ -141,9 +141,6 @@ class sdls_authentication_verify(gr.basic_block):
             return None
 
         return counter
-
-    def _build_ctr_counter_block(self, counter: int) -> bytes:
-        return self.nonce + counter.to_bytes(SDLS_COUNTER_BYTES, byteorder="big", signed=False)
 
     def _split_payload_tag(self, payload_bytes: bytes) -> tuple[bytes, bytes] | None:
         if len(payload_bytes) < TAG_LEN:
@@ -210,9 +207,8 @@ class sdls_authentication_verify(gr.basic_block):
         return encapsulation_packet.build_header(fields)
 
     def _verify_tag(self, secret: bytes, counter: int, payload_bytes: bytes, tag: bytes) -> bool:
-        counter_bytes = self._build_ctr_counter_block(counter)
         verifier = CMAC.new(secret, ciphermod=AES)
-        verifier.update(counter_bytes + payload_bytes)
+        verifier.update(initial_counter_block(self.nonce, counter) + payload_bytes)
         try:
             verifier.verify(tag)
         except ValueError:

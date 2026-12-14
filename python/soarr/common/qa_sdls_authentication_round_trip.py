@@ -16,8 +16,8 @@ class qa_sdls_authentication_round_trip(gr_unittest.TestCase):
 
 	def setUp(self):
 		self.tb = gr.top_block()
-		self.auth = sdls_authentication(authentication_state=True, nonce=b"\x00" * 14)
-		self.verify = sdls_authentication_verify(authentication_state=True, nonce=b"\x00" * 14)
+		self.auth = sdls_authentication(authentication_state=True, nonce=b"\x00" * 8)
+		self.verify = sdls_authentication_verify(authentication_state=True, nonce=b"\x00" * 8)
 		self.published = []
 
 	def tearDown(self):
@@ -43,7 +43,7 @@ class qa_sdls_authentication_round_trip(gr_unittest.TestCase):
 			key_hex = "00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF"
 		meta = pmt.make_dict()
 		meta = pmt.dict_add(meta, pmt.intern("auth_key"), pmt.intern(key_hex))
-		meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.from_long(counter))
+		meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.from_uint64(counter))
 		return pmt.cons(meta, pmt.init_u8vector(len(payload_bytes), list(payload_bytes)))
 
 	def _run_authenticate(self, msg):
@@ -164,7 +164,7 @@ class qa_sdls_authentication_round_trip(gr_unittest.TestCase):
 		auth_meta = pmt.dict_add(auth_meta, pmt.intern("auth_key"), pmt.intern(key_hex))
 		auth_msg = pmt.cons(auth_meta, pmt.cdr(auth_msg))
 
-		verify_mismatch = sdls_authentication_verify(authentication_state=True, nonce=b"\x01" * 14)
+		verify_mismatch = sdls_authentication_verify(authentication_state=True, nonce=b"\x01" * 8)
 		out_msg = self._run_verify_with(verify_mismatch, auth_msg)
 		self.assertIsNone(out_msg)
 

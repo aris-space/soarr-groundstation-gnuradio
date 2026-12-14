@@ -21,7 +21,7 @@ class sdls_header(gr.basic_block):
     Reads `spi` and `sdls_counter` from the input PDU's metadata dict
     (checked at the top level first, falling back to the nested
     `sdls.security_header.<key>` path only if the top-level key is
-    absent), builds a `spi (2 bytes) || sdls_counter (2 bytes)` header,
+    absent), builds a `spi (2 bytes) || sdls_counter (4 bytes)` header,
     and prepends it to the payload. Removes `spi`/`sdls_counter` from the
     outgoing metadata.
     """
@@ -30,7 +30,7 @@ class sdls_header(gr.basic_block):
         Args:
             iv_length_bytes (int): fixed byte width sdls_counter is
                 padded/validated to when building the header. Must be
-                sdls_constants.SDLS_COUNTER_BYTES (2), the counter width
+                sdls_constants.SDLS_COUNTER_BYTES (4), the counter width
                 the SDLS crypto blocks build their AES counter block
                 from - any other value here would make the
                 wire-transmitted sdls_counter field width disagree with

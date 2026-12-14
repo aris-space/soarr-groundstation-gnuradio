@@ -76,7 +76,7 @@ class qa_tm_sdls_chain(gr_unittest.TestCase):
     # A flipped byte in the protected data fails the MAC check.
     def test_002_altered_frame_is_dropped(self):
         data_field = 6  # the frame's primary header
-        encapsulation_and_security_header = 4 + 4
+        encapsulation_and_security_header = 4 + 6
         self.assertEqual(self._run(3, flip_at=data_field + encapsulation_and_security_header + 50, expected=0,
                                    timeout_s=0.5), [])
 

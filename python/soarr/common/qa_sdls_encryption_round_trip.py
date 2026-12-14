@@ -16,8 +16,8 @@ class qa_sdls_encryption_round_trip(gr_unittest.TestCase):
 
 	def setUp(self):
 		self.tb = gr.top_block()
-		self.enc = sdls_encryption(encryption_state=True, nonce=b"\x00" * 14)
-		self.dec = sdls_decryption(decryption_state=True, nonce=b"\x00" * 14)
+		self.enc = sdls_encryption(encryption_state=True, nonce=b"\x00" * 8)
+		self.dec = sdls_decryption(decryption_state=True, nonce=b"\x00" * 8)
 		self.published = []
 
 	def tearDown(self):
@@ -43,7 +43,7 @@ class qa_sdls_encryption_round_trip(gr_unittest.TestCase):
 			key_hex = "00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF"
 		meta = pmt.make_dict()
 		meta = pmt.dict_add(meta, pmt.intern("crypt_key"), pmt.intern(key_hex))
-		meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.from_long(counter))
+		meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.from_uint64(counter))
 		return pmt.cons(meta, pmt.init_u8vector(len(payload_bytes), list(payload_bytes)))
 
 	def _run_encrypt(self, msg):
@@ -154,7 +154,7 @@ class qa_sdls_encryption_round_trip(gr_unittest.TestCase):
 		enc_meta = pmt.dict_add(enc_meta, pmt.intern("crypt_key"), pmt.intern(key_hex))
 		enc_msg = pmt.cons(enc_meta, pmt.cdr(enc_msg))
 
-		dec_mismatch = sdls_decryption(decryption_state=True, nonce=b"\x01" * 14)
+		dec_mismatch = sdls_decryption(decryption_state=True, nonce=b"\x01" * 8)
 		out_msg = self._run_decrypt(enc_msg, block=dec_mismatch)
 		self.assertIsNotNone(out_msg)
 		out_payload = bytes(pmt.u8vector_elements(pmt.cdr(out_msg)))

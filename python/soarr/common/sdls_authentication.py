@@ -14,7 +14,7 @@ from Crypto.Hash import CMAC
 from Crypto.Cipher import AES
 
 
-from .sdls_constants import NONCE_LEN, SDLS_COUNTER_BYTES, SDLS_COUNTER_MAX as COUNTER_MAX, SDLS_COUNTER_MIN as COUNTER_MIN
+from .sdls_constants import NONCE_LEN, SDLS_COUNTER_MAX as COUNTER_MAX, SDLS_COUNTER_MIN as COUNTER_MIN, initial_counter_block
 
 class sdls_authentication(gr.basic_block):
     """
@@ -23,7 +23,7 @@ class sdls_authentication(gr.basic_block):
 
     Reads the key (`auth_key`) and per-message counter (`sdls_counter`)
     from the input PDU's metadata dict, computes an AES-CMAC tag over
-    (nonce || counter || payload), and appends the 16-byte tag to the
+    (AES counter block || payload), and appends the 16-byte tag to the
     payload. Removes `auth_key` from the outgoing metadata; `sdls_counter`
     and every other metadata key pass through unchanged.
     """
@@ -34,16 +34,17 @@ class sdls_authentication(gr.basic_block):
                 becomes a passthrough after its shape checks - no
                 key/counter validation; only `auth_key` is removed from
                 the metadata.
-            nonce (bytes): fixed 14-byte value combined with the
+            nonce (bytes): fixed 8-byte value combined with the
                 per-message sdls_counter into the 16-byte block prepended
-                to the payload before computing the CMAC tag. Never
+                to the payload before computing the CMAC tag (see
+                sdls_constants). Never
                 transmitted - RX's sdls_authentication_verify must be
                 configured with the identical value out-of-band.
                 Independent of sdls_encryption's own nonce parameter.
 
         Raises:
             TypeError: nonce is not bytes-like.
-            ValueError: nonce is not exactly 14 bytes.
+            ValueError: nonce is not exactly 8 bytes.
         """
         gr.basic_block.__init__(self,
             name="SDLS Authentication",
@@ -109,7 +110,7 @@ class sdls_authentication(gr.basic_block):
             dict_msg (pmt_dict): PDU metadata dict.
 
         Returns:
-            int | None: sdls_counter in range 0-65535, checked first at
+            int | None: sdls_counter in range 0 to 2^32-1, checked first at
                 dict_msg["sdls_counter"], falling back to
                 dict_msg["sdls"]["security_header"]["sdls_counter"] only
                 if the top-level key is absent. None if neither is
@@ -148,47 +149,25 @@ class sdls_authentication(gr.basic_block):
 
         return counter
 
-    def _build_ctr_counter_block(self, counter:int) -> bytes:
-        """
-        Args:
-            counter (int): sdls_counter, 0-65535.
-
-        Returns:
-            bytes: 16-byte block, self.nonce (14 bytes) || counter as a
-                big-endian 2-byte sequence number.
-        """
-        # CTR-style block: nonce (14 bytes) + sequence number (2 bytes).
-        return self.nonce + counter.to_bytes(SDLS_COUNTER_BYTES, byteorder="big", signed=False)
-
     def _get_authentication_tag(self, secret:bytes, counter:int, payload_u8vector) -> bytes:
         """
         Args:
             secret (bytes): 32-byte AES-256 key.
-            counter (int): sdls_counter, 0-65535.
+            counter (int): sdls_counter, 0 to 2^32-1.
             payload_u8vector (pmt_u8vector): payload to authenticate.
 
         Returns:
-            bytes: 16-byte AES-CMAC tag over (nonce || counter || payload).
+            bytes: 16-byte AES-CMAC tag over (AES counter block || payload).
 
         Raises:
             ValueError: self.nonce or counter is out of range (defensive
                 - both are already validated before this is called).
         """
-        # Defensive re-check, mirroring sdls_encryption._encrypt_payload -
-        # both are already validated by the caller before this runs.
-        if len(self.nonce) != NONCE_LEN:
-            raise ValueError(f"nonce must be exactly {NONCE_LEN} bytes")
-        if counter < COUNTER_MIN or counter > COUNTER_MAX:
-            raise ValueError(f"sdls_counter must be in range {COUNTER_MIN}..{COUNTER_MAX}")
-
         # Convert payload from PMT u8vector to bytes
         payload_bytes = bytes(pmt.u8vector_elements(payload_u8vector))
 
-        # Counter bytes: 14-byte nonce + 2-byte sequence number.
-        counter_bytes = self._build_ctr_counter_block(counter)
-
         # Data to Authenticate: (CTR counter block || payload)
-        data_to_authenticate = counter_bytes + payload_bytes
+        data_to_authenticate = initial_counter_block(self.nonce, counter) + payload_bytes
 
         # Compute CMAC tag
         cobj = CMAC.new(secret, ciphermod=AES)

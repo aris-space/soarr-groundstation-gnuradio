@@ -854,7 +854,7 @@ blocks:
     maxoutbuf: '0'
     minoutbuf: '0'
     mode: '3'
-    nonce_hex: '0000000000000000000000000000'
+    nonce_hex: '0000000000000000'
   states:
     bus_sink: false
     bus_source: false
@@ -940,7 +940,7 @@ blocks:
     maxoutbuf: '0'
     minoutbuf: '0'
     mode: '3'
-    nonce_hex: '0000000000000000000000000000'
+    nonce_hex: '0000000000000000'
   states:
     bus_sink: false
     bus_source: false

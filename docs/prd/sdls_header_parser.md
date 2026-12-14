@@ -31,8 +31,8 @@ encapsulation packet's minus the security header and the MAC.
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `in` | input | PDU: `(metadata_dict . u8vector)`, the payload starting with the security header: SPI (2 bytes) ‖ IV (`sdls_constants.SDLS_COUNTER_BYTES`, 2 bytes), as `sdls_header` builds it. | `pmt.cons({scid: 341}, u8vector(00 01 00 2a ‖ ciphertext ‖ mac))` |
-| `out` | output | PDU: the input metadata plus `sdls.security_header` with `spi`, `security_param_index`, `sdls_counter` and `initialization_vector` (int) — the same keys `ccsds_reader` publishes — and the payload after the header (the (encrypted) data and, if the mode authenticates, the MAC). | `pmt.cons({scid: 341, sdls: {security_header: {spi: 1, sdls_counter: 42, …}}}, u8vector(ciphertext ‖ mac))` |
+| `in` | input | PDU: `(metadata_dict . u8vector)`, the payload starting with the security header: SPI (2 bytes) ‖ IV (`sdls_constants.SDLS_COUNTER_BYTES`, 4 bytes), as `sdls_header` builds it. | `pmt.cons({scid: 341}, u8vector(00 01 00 00 00 2a ‖ ciphertext ‖ mac))` |
+| `out` | output | PDU: the input metadata plus `sdls.security_header` with `spi`, `security_param_index` (int), `sdls_counter` and `initialization_vector` (uint64, since a PMT long is 32 bits signed on Windows) — the same keys `ccsds_reader` publishes — and the payload after the header (the (encrypted) data and, if the mode authenticates, the MAC). | `pmt.cons({scid: 341, sdls: {security_header: {spi: 1, sdls_counter: 42, …}}}, u8vector(ciphertext ‖ mac))` |
 
 `spi` and `security_param_index` carry the same value, as do
 `sdls_counter` and `initialization_vector`: the IV is the SDLS counter.
@@ -48,7 +48,7 @@ width (`SDLS_COUNTER_BYTES`) from `sdls_constants`, the same widths
 
 ## Behavior / edge cases / current error handling
 
-**Parsing** (`parse_header`): the first 2 bytes are the SPI, the next 2
+**Parsing** (`parse_header`): the first 2 bytes are the SPI, the next 4
 the IV, both big-endian. The rest of the payload is published as it is,
 also when it is empty.
 

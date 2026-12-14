@@ -4,7 +4,7 @@ category: '[Soarr]/Common/SDLS'
 
 templates:
   imports: from gnuradio import soarr
-  make: soarr.sdls_apply(${mode}, bytes.fromhex('{:028x}'.format(${nonce_hex})))
+  make: soarr.sdls_apply(${mode}, bytes.fromhex('{:016x}'.format(${nonce_hex})))
 
 parameters:
 - id: mode
@@ -19,7 +19,7 @@ parameters:
   default: 0
 
 asserts:
-- ${ nonce_hex >= 0 and nonce_hex <= 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFF }
+- ${ nonce_hex >= 0 and nonce_hex <= 0xFFFFFFFFFFFFFFFF }
 
 inputs:
 - label: in
@@ -34,7 +34,7 @@ outputs:
 documentation: |-
   SDLS ApplySecurity (CCSDS 355.0-B-1), the sending end, in one block: SDLS Encryption, then SDLS MAC Adder, then SDLS Header Adder.
 
-  SDLS Mode selects the steps; it matches the SDLS setting of the RX side (TC Frame Parser / SDLS Process). Without SDLS, leave this block out. Nonce (14 bytes, never transmitted) is used by both the encryption and the MAC; RX needs the same value.
+  SDLS Mode selects the steps; it matches the SDLS setting of the RX side (TC Frame Parser / SDLS Process). Without SDLS, leave this block out. Nonce (8 bytes, never transmitted) is used by both the encryption and the MAC; RX needs the same value.
 
   Ports:
   - in: payload with crypt_key, auth_key, spi and sdls_counter in the metadata, from the Key Injector (via Encapsulation Header Adder).

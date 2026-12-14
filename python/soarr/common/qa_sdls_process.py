@@ -16,18 +16,18 @@ import pmt
 from gnuradio.soarr import sdls_process
 from gnuradio.soarr.common.db_client import TEST_AUTH_KEY, TEST_CRYPT_KEY
 
-NONCE = bytes(range(1, 15))  # non-zero, so it must reach both inner blocks
+NONCE = bytes(range(1, 9))  # non-zero, so it must reach both inner blocks
 COUNTER = 0x1234
 PLAINTEXT = bytes([0x10, 0x20, 0x30, 0x40, 0x50])
 
 
 def _encrypt(data):
-    return AES.new(bytes.fromhex(TEST_CRYPT_KEY), AES.MODE_CTR, nonce=NONCE, initial_value=COUNTER).encrypt(data)
+    return AES.new(bytes.fromhex(TEST_CRYPT_KEY), AES.MODE_CTR, nonce=NONCE + COUNTER.to_bytes(4, "big"), initial_value=0).encrypt(data)
 
 
 def _mac(data):
     cmac = CMAC.new(bytes.fromhex(TEST_AUTH_KEY), ciphermod=AES)
-    cmac.update(NONCE + COUNTER.to_bytes(2, "big") + data)
+    cmac.update(NONCE + COUNTER.to_bytes(4, "big") + bytes(4) + data)
     return cmac.digest()
 
 

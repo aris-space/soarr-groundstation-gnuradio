@@ -42,14 +42,14 @@ class qa_sdls_authentication(gr_unittest.TestCase):
     def _make_pdu(self, payload_bytes, key_hex="00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF", counter=1):
         meta = pmt.make_dict()
         meta = pmt.dict_add(meta, pmt.intern("auth_key"), pmt.intern(key_hex))
-        meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.from_long(counter))
+        meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.from_uint64(counter))
         return pmt.cons(meta, pmt.init_u8vector(len(payload_bytes), list(payload_bytes)))
 
     def _make_pdu_from_parts(self, meta, payload_obj):
         return pmt.cons(meta, payload_obj)
 
     def _verify_tag(self, key_hex, counter, payload, tag):
-        counter_bytes = (b"\x00" * 14) + counter.to_bytes(2, byteorder="big", signed=False)
+        counter_bytes = bytes(8) + counter.to_bytes(4, byteorder="big", signed=False) + bytes(4)
         verifier = CMAC.new(bytes.fromhex(key_hex), ciphermod=AES)
         verifier.update(counter_bytes + payload)
         try:
@@ -105,7 +105,7 @@ class qa_sdls_authentication(gr_unittest.TestCase):
         out_payload = bytes(pmt.u8vector_elements(pmt.cdr(out_msg)))
         self.assertEqual(out_payload[: len(payload)], payload)
 
-        counter_bytes = (b"\x00" * 14) + counter.to_bytes(2, byteorder="big", signed=False)
+        counter_bytes = bytes(8) + counter.to_bytes(4, byteorder="big", signed=False) + bytes(4)
         expected_cmac = CMAC.new(bytes.fromhex(key_hex), ciphermod=AES)
         expected_cmac.update(counter_bytes + payload)
         expected_tag = expected_cmac.digest()
@@ -126,7 +126,7 @@ class qa_sdls_authentication(gr_unittest.TestCase):
 
     def test_004_counter_overflow_no_output(self):
         self.block.authentication_state = True
-        msg = self._make_pdu(bytes([1, 2, 3]), counter=65536)
+        msg = self._make_pdu(bytes([1, 2, 3]), counter=2**32)
 
         original_pub = self._capture_pub()
         try:

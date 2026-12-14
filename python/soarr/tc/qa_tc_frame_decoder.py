@@ -102,7 +102,7 @@ class qa_tc_frame_decoder(gr_unittest.TestCase):
     # The closed loop from hierarchical blocks: TX path to CLTU, the CLTU as
     # bits, and the RX path back to the original payload.
     def test_003_closed_loop_with_sdls(self):
-        nonce = bytes(range(1, 15))
+        nonce = bytes(range(1, 9))
         payload = bytes([0xDE, 0xAD, 0xBE, 0xEF, 0x42])
 
         tc = pmt.make_dict()
@@ -117,6 +117,7 @@ class qa_tc_frame_decoder(gr_unittest.TestCase):
         tx = gr.top_block()
         source = blocks.message_strobe(pmt.cons(meta, pmt.init_u8vector(len(payload), list(payload))), 50)
         tx_keys, encap, apply_, encoder = key_database(role="tx"), encapsulation_header(), sdls_apply(3, nonce), tc_frame_encoder()
+        tx_keys.store._db[str(SCID)]["1"]["sdls_counter"] = 2**31 + 5  # more than a PMT long holds on Windows
         cltus = blocks.message_debug()
         tx.msg_connect((source, "strobe"), (tx_keys, "in"))
         tx.msg_connect((tx_keys, "out"), (encap, "in"))

@@ -30,7 +30,7 @@ framing. Every example flowgraph with an RX chain
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `in` | input | PDU: `(metadata_dict . payload_u8vector)`. Metadata must include `auth_key` (symbol hex string or u8vector, 32 bytes) and `sdls_counter` (integer, 0-65535, same dual-lookup rule as `sdls_authentication`'s own counter lookup — see Behavior). Payload is the tagged ciphertext: either `payload‖16-byte tag` (the trailer-in-payload case), or ciphertext alone with the tag supplied separately via `dict_msg["sdls"]["security_trailer"]` (the trailer-in-metadata case — see Behavior). | `pmt.cons({auth_key: "00112233...", sdls_counter: 0x1234}, u8vector(ciphertext ‖ tag))` |
+| `in` | input | PDU: `(metadata_dict . payload_u8vector)`. Metadata must include `auth_key` (symbol hex string or u8vector, 32 bytes) and `sdls_counter` (integer, 0 to 2³²−1, same dual-lookup rule as `sdls_authentication`'s own counter lookup — see Behavior). Payload is the tagged ciphertext: either `payload‖16-byte tag` (the trailer-in-payload case), or ciphertext alone with the tag supplied separately via `dict_msg["sdls"]["security_trailer"]` (the trailer-in-metadata case — see Behavior). | `pmt.cons({auth_key: "00112233...", sdls_counter: 0x1234}, u8vector(ciphertext ‖ tag))` |
 | `out` | output | PDU: `(metadata_dict . payload_u8vector)`. `auth_key` removed from metadata; payload is the tag-stripped (and, in the trailer-in-metadata case, possibly encapsulation-header-stripped) bytes. Published only when the tag verifies. | `pmt.cons({sdls_counter: 0x1234}, u8vector(ciphertext))` |
 
 ## Parameters
@@ -38,7 +38,7 @@ framing. Every example flowgraph with an RX chain
 | Name | Type | Default | Notes |
 |---|---|---|---|
 | `authentication_state` | bool | `True` | `False` makes the block a passthrough after its shape checks — the payload republished on `out` unchanged, no key/counter validation; only `auth_key` is removed from the metadata (nothing downstream needs it, and it would otherwise reach every later block and sink). Matches `sdls_authentication`'s own parameter name (same convention, not new). |
-| `nonce` | bytes | `b"\x00" * 14` (all-zero) | Fixed for the block's lifetime, combined with the per-message `sdls_counter` to rebuild the same 16-byte counter block `sdls_authentication` prepended before computing its tag. Must match `sdls_authentication`'s own `nonce` value out-of-band, or every tag fails to verify (`qa_sdls_authentication_round_trip.py::test_005_nonce_mismatch_fails`). Validated in `__init__` (`TypeError`/`ValueError` if not exactly 14 bytes) — the error message hardcodes "14" rather than referencing `NONCE_LEN`, cosmetic only since the two currently agree. |
+| `nonce` | bytes | `b"\x00" * 8` (all-zero) | Fixed for the block's lifetime, combined with the per-message `sdls_counter` to rebuild the same 16-byte counter block `sdls_authentication` prepended before computing its tag. Must match `sdls_authentication`'s own `nonce` value out-of-band, or every tag fails to verify (`qa_sdls_authentication_round_trip.py::test_005_nonce_mismatch_fails`). Validated in `__init__` (`TypeError`/`ValueError` if not exactly 8 bytes). |
 
 ## Behavior / edge cases / current error handling
 
@@ -119,8 +119,7 @@ class-level summary; full `Args`/`Raises` for `__init__`; full
 `Args`/`Publishes`/`Drops when` for `verify_message` (the message
 handler); full `Args`/`Returns` for the PMT-touching helpers
 (`_extract_secret`, `_extract_counter`, `_pmt_dict_get_int`,
-`_build_encapsulation_header`). `_build_ctr_counter_block`,
-`_split_payload_tag`, `_verify_tag` (non-PMT, plain bytes/int) have
+`_build_encapsulation_header`). `_split_payload_tag`, `_verify_tag` (non-PMT, plain bytes/int) have
 none, permitted as-is by
 [coding-standards.md](../coding-standards.md)'s exemption for that
 category.

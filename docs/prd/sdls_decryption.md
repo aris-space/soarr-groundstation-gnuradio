@@ -30,7 +30,7 @@ header (`ccsds_reader` leaves it in place), which
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `in` | input | PDU: `(metadata_dict . ciphertext_u8vector)`. Metadata must include `crypt_key` (symbol hex string or u8vector, 32 bytes) and `sdls_counter` (integer, 0-65535) — see Behavior for the exact lookup rules. | `pmt.cons({crypt_key: "00112233...", sdls_counter: 0x1234}, u8vector(ciphertext))` |
+| `in` | input | PDU: `(metadata_dict . ciphertext_u8vector)`. Metadata must include `crypt_key` (symbol hex string or u8vector, 32 bytes) and `sdls_counter` (integer, 0 to 2³²−1) — see Behavior for the exact lookup rules. | `pmt.cons({crypt_key: "00112233...", sdls_counter: 0x1234}, u8vector(ciphertext))` |
 | `out` | output | PDU: `(metadata_dict . plaintext_u8vector)`. `crypt_key` removed from metadata; `sdls_counter` and everything else pass through unchanged. | `pmt.cons({sdls_counter: 0x1234}, u8vector(plaintext))` |
 
 ## Parameters
@@ -38,7 +38,7 @@ header (`ccsds_reader` leaves it in place), which
 | Name | Type | Default | Notes |
 |---|---|---|---|
 | `decryption_state` | bool | `True` | `False` makes the block a passthrough after its shape checks — the payload republished on `out` unchanged, no key/counter validation; only `crypt_key` is removed from the metadata (nothing downstream needs it, and it would otherwise reach every later block and sink). Named to mirror `sdls_encryption`'s `encryption_state`. |
-| `nonce` | bytes | `b"\x00" * 14` (all-zero) | Fixed for the block's lifetime, combined with the per-message `sdls_counter` into the same 16-byte AES-CTR counter block `sdls_encryption` used to encrypt. Must match `sdls_encryption`'s own `nonce` out-of-band, or the recovered plaintext is garbage rather than the original data (`qa_sdls_encryption_round_trip.py::test_005_nonce_mismatch_changes_plaintext`). Validated in `__init__` (`TypeError`/`ValueError` if not exactly 14 bytes). |
+| `nonce` | bytes | `b"\x00" * 8` (all-zero) | Fixed for the block's lifetime, combined with the per-message `sdls_counter` and a block counter into the same 16-byte AES-CTR counter block `sdls_encryption` used to encrypt. Must match `sdls_encryption`'s own `nonce` out-of-band, or the recovered plaintext is garbage rather than the original data (`qa_sdls_encryption_round_trip.py::test_005_nonce_mismatch_changes_plaintext`). Validated in `__init__` (`TypeError`/`ValueError` if not exactly 8 bytes). |
 
 ## Behavior / edge cases / current error handling
 
@@ -68,12 +68,12 @@ top-level key is genuinely absent. In the real RX pipeline, this key
 always arrives at the nested path: `ccsds_reader`
 populates `sdls.security_header.sdls_counter` directly from the parsed
 SDLS Security Header's `initialization_vector` field
-(`ccsds_reader.decode_ccsds`), itself a fixed-width 16-bit wire field — so
-this block's inbound counter is inherently bounded to 16 bits by the
+(`ccsds_reader.decode_ccsds`), itself a fixed-width 32-bit wire field — so
+this block's inbound counter is inherently bounded to 32 bits by the
 wire format it was parsed from.
 
-**Decryption** (`_decrypt_payload`): `AES.new(key, AES.MODE_CTR, nonce=self.nonce, initial_value=counter).decrypt(payload)`
-— AES-CTR is symmetric, so this is the same operation
+**Decryption** (`_decrypt_payload`): AES-256-CTR with the counter block `nonce ‖ sdls_counter ‖ block counter` (8 + 4 + 4 bytes,
+`sdls_constants`), the block counter starting at 0 — AES-CTR is symmetric, so this is the same operation
 `sdls_encryption._encrypt_payload` performs, just applied to already
 counter-and-nonce-keyed ciphertext. Re-validates `self.nonce` length and
 `counter` range defensively before decrypting (both already validated

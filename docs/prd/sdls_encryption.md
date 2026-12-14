@@ -22,7 +22,7 @@ RX counterpart: [sdls_decryption](sdls_decryption.md).
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `in` | input | PDU: `(metadata_dict . payload_u8vector)`. Metadata must include `crypt_key` (symbol hex string or u8vector, 32 bytes) and `sdls_counter` (integer, 0–65535) — see Behavior for the exact lookup rules. | `pmt.cons({crypt_key: "00112233...", sdls_counter: 0x1234}, u8vector(plaintext))` |
+| `in` | input | PDU: `(metadata_dict . payload_u8vector)`. Metadata must include `crypt_key` (symbol hex string or u8vector, 32 bytes) and `sdls_counter` (integer, 0 to 2³²−1) — see Behavior for the exact lookup rules. | `pmt.cons({crypt_key: "00112233...", sdls_counter: 0x1234}, u8vector(plaintext))` |
 | `out` | output | PDU: `(metadata_dict . ciphertext_u8vector)`. `crypt_key` is removed from the metadata; `sdls_counter` and everything else pass through unchanged (`sdls_header`, downstream, needs `sdls_counter` to embed it as the wire-level IV). | `pmt.cons({sdls_counter: 0x1234}, u8vector(ciphertext))` |
 
 ## Parameters
@@ -30,7 +30,7 @@ RX counterpart: [sdls_decryption](sdls_decryption.md).
 | Name | Type | Default | Notes |
 |---|---|---|---|
 | `encryption_state` | bool | `True` | `False` makes the block a passthrough after its shape checks — the payload republished on `out` unchanged, no key/counter validation; only `crypt_key` is removed from the metadata (nothing downstream needs it, and it would otherwise reach every later block and sink). Named to mirror `sdls_decryption`'s `decryption_state`. |
-| `nonce` | bytes | `b"\x00" * 14` (all-zero) | Fixed for the block's lifetime, combined with the per-message `sdls_counter` into one 16-byte AES-CTR counter block. Never transmitted — RX's `sdls_decryption` must be configured with the identical value out-of-band. Validated in `__init__` (`TypeError`/`ValueError` if not exactly 14 bytes). |
+| `nonce` | bytes | `b"\x00" * 8` (all-zero) | Fixed for the block's lifetime; the first 8 bytes of the 16-byte AES-CTR counter block, followed by the per-message `sdls_counter` and a block counter. Never transmitted — RX's `sdls_decryption` must be configured with the identical value out-of-band. Validated in `__init__` (`TypeError`/`ValueError` if not exactly 8 bytes). |
 
 ## Behavior / edge cases / current error handling
 
@@ -64,13 +64,17 @@ PMT type, or not exactly 32 bytes (AES-256 key size).
    `dict_msg["sdls"]["security_header"]["sdls_counter"]`.
 
 Rejected (no publish) if neither is present, the value isn't an integer
-PMT, or it's outside `0–65535` (the block's counter is 2 bytes — see
+PMT, or it's outside 0 to 2³²−1 (the counter is 4 bytes — see
 Known Issues for a real inconsistency with how `db_client` produces this
 value).
 
-**Encryption**: `AES.new(key, AES.MODE_CTR, nonce=self.nonce, initial_value=counter).encrypt(payload)`. `crypt_key` is deleted from the outgoing
-metadata (key material isn't forwarded downstream); `sdls_counter` and
-every other metadata key pass through unmodified.
+**Encryption**: AES-256-CTR with the counter block
+`nonce ‖ sdls_counter ‖ block counter` (8 + 4 + 4 bytes,
+`sdls_constants`). The block counter starts at 0 in every message and
+counts its 16-byte blocks, so no two messages under one key share
+keystream. `crypt_key` is deleted from the outgoing metadata (key
+material isn't forwarded downstream); `sdls_counter` and every other
+metadata key pass through unmodified.
 
 **Error handling** (compliant with
 [coding-standards.md](../coding-standards.md),
@@ -94,9 +98,9 @@ helpers.
 CCSDS 355.0-B-1 (Space Data Link Security Protocol) — this block
 implements the encryption half of SDLS's Security Header/Trailer
 construction. `sdls_counter` is the spec's IV — transmitted in the
-Security Header, distinct per frame. `nonce` is a fixed 14-byte value set
+Security Header, distinct per frame. `nonce` is a fixed 8-byte value set
 once per block instance and never transmitted; RX must share it
-out-of-band. The two are combined (`nonce` ‖ `sdls_counter`) into the
+out-of-band. Together with a 4-byte block counter they form the
 16-byte AES-CTR counter block.
 
 **Simplified:** only AES-256-CTR is supported — no algorithm agility, no
@@ -114,7 +118,7 @@ support for SDLS's other permitted cipher suites.
   job of the external key database that `db_client` will connect to.
   Reusing a (nonce, counter) pair under AES-CTR with the same key breaks
   confidentiality for both messages involved.
-- **Default `nonce` is all-zero** (`b"\x00" * 14`) unless explicitly
+- **Default `nonce` is all-zero** (`b"\x00" * 8`) unless explicitly
   overridden by the caller/GRC flowgraph.
 
 ## Test coverage

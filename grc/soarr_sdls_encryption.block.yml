@@ -4,7 +4,7 @@ category: '[Soarr]/Common/SDLS'
 
 templates:
   imports: from gnuradio import soarr
-  make: soarr.sdls_encryption(${encryption_state}, bytes.fromhex('{:028x}'.format(${nonce_hex})))
+  make: soarr.sdls_encryption(${encryption_state}, bytes.fromhex('{:016x}'.format(${nonce_hex})))
 
 parameters:
 - id: encryption_state
@@ -19,7 +19,7 @@ parameters:
   default: 0
 
 asserts:
-- ${ nonce_hex >= 0 and nonce_hex <= 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFF }
+- ${ nonce_hex >= 0 and nonce_hex <= 0xFFFFFFFFFFFFFFFF }
 
 inputs:
 - label: in
@@ -32,7 +32,7 @@ outputs:
   optional: 0
 
 documentation: |-
-  Encrypts the payload with AES-256-CTR (CCSDS 355.0-B-1 SDLS). The 16-byte counter block is Nonce (14 bytes, never transmitted) + sdls_counter (2 bytes, sent as the IV).
+  Encrypts the payload with AES-256-CTR (CCSDS 355.0-B-1 SDLS). The 16-byte counter block is Nonce (8 bytes, never transmitted) + sdls_counter (4 bytes, sent as the IV) + a block counter (4 bytes) that starts at 0 for every message.
 
   Ports:
   - in: payload with crypt_key and sdls_counter in the metadata, from encapsulation_header.
