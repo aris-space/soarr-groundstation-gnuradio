@@ -16,6 +16,7 @@ RX counterpart of [tm_frame_encoder](tm_frame_encoder.md). GRC label
 ```
 TX: encapsulation_header → tm_frame_encoder → satellites.encode_rs → tm_randomizer → tm_cadu_framer → …
 RX: (TM CADU Deframer) → tm_randomizer → satellites.decode_rs (gr-satellites) → tm_frame_decoder
+    with SDLS, before tm_frame_decoder: digital.crc_check → sdls_header_parser → key_database (role "rx") → sdls_process
     tm_frame_decoder.out → encapsulation_parser
     tm_frame_decoder.space_packets → (application)
     tm_frame_decoder.ocf → (application, e.g. CLCW evaluation)

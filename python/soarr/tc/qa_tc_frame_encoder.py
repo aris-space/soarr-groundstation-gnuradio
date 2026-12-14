@@ -13,8 +13,7 @@ from Crypto.Hash import CMAC
 from gnuradio import blocks, gr, gr_unittest
 import pmt
 
-from gnuradio.soarr import (bch_encoder, encapsulation_header, key_database, lfsr_scrambler, sdls_apply,
-                            tc_frame_encoder)
+from gnuradio.soarr import bch_encoder, encapsulation_header, key_database, lfsr_scrambler, tc_frame_encoder
 from gnuradio.soarr.common import encapsulation_packet
 from gnuradio.soarr.common.db_client import TEST_AUTH_KEY, TEST_CRYPT_KEY
 
@@ -77,7 +76,7 @@ class qa_tc_frame_encoder(gr_unittest.TestCase):
 
     def test_001_cltu_matches_the_ccsds_construction(self):
         data = bytes(range(20))
-        dut = tc_frame_encoder(scid=SCID, vcid=VCID)
+        dut = tc_frame_encoder(scid=SCID, vcid=VCID, sdls_mode=0)
         _, (cltu,) = self._run(dut, dut, pmt.cons(pmt.make_dict(), pmt.init_u8vector(len(data), list(data))))
 
         frame = _tc_header(len(data)) + data
@@ -85,7 +84,8 @@ class qa_tc_frame_encoder(gr_unittest.TestCase):
         self.assertEqual(cltu, _cltu(frame))
 
     # The whole TX path from hierarchical blocks, recomputed bit for bit:
-    # encapsulation, AES-CTR, CMAC, SDLS header, TC frame, FECF, CLTU.
+    # encapsulation, TC header, AES-CTR, SDLS header, CMAC over all of it,
+    # FECF, CLTU.
     def test_002_full_tx_path(self):
         nonce = bytes(range(1, 9))
         payload = bytes([0xDE, 0xAD, 0xBE, 0xEF])
@@ -97,11 +97,10 @@ class qa_tc_frame_encoder(gr_unittest.TestCase):
         meta = pmt.dict_add(pmt.make_dict(), pmt.intern("telecommand"), pmt.dict_add(pmt.make_dict(), pmt.intern("tc_header"), tc))
         meta = pmt.dict_add(meta, pmt.intern("sdls"), pmt.dict_add(pmt.make_dict(), pmt.intern("security_header"), header))
 
-        keys, encap, sdls, encoder = key_database(role="tx"), encapsulation_header(), sdls_apply(3, nonce), tc_frame_encoder()
+        keys, encap, encoder = key_database(role="tx"), encapsulation_header(), tc_frame_encoder(sdls_mode=3, nonce=nonce)
         tb = gr.top_block()
         tb.msg_connect((keys, "out"), (encap, "in"))
-        tb.msg_connect((encap, "out"), (sdls, "in"))
-        tb.msg_connect((sdls, "out"), (encoder, "in"))
+        tb.msg_connect((encap, "out"), (encoder, "in"))
         source = blocks.message_strobe(pmt.cons(meta, pmt.init_u8vector(len(payload), list(payload))), 50)
         sink = blocks.message_debug()
         tb.msg_connect((source, "strobe"), (keys, "in"))
@@ -120,12 +119,18 @@ class qa_tc_frame_encoder(gr_unittest.TestCase):
         packet = encapsulation_packet.header_for_payload(len(payload)) + payload
         ciphertext = AES.new(bytes.fromhex(TEST_CRYPT_KEY), AES.MODE_CTR, nonce=nonce + counter.to_bytes(4, "big"),
                              initial_value=0).encrypt(packet)
+        data = (1).to_bytes(2, "big") + counter.to_bytes(4, "big") + ciphertext
+        frame = _tc_header(len(data) + 16) + data
         cmac = CMAC.new(bytes.fromhex(TEST_AUTH_KEY), ciphermod=AES)
-        cmac.update(nonce + counter.to_bytes(4, "big") + bytes(4) + ciphertext)
-        data = (1).to_bytes(2, "big") + counter.to_bytes(4, "big") + ciphertext + cmac.digest()
-        frame = _tc_header(len(data)) + data
+        cmac.update(frame)
+        frame += cmac.digest()
         frame += _crc16_ccitt_false(frame).to_bytes(2, "big")
         self.assertEqual(cltu, _cltu(frame))
+
+    def test_003_invalid_settings_raise(self):
+        for kwargs in ({"scid": 1024}, {"vcid": 64}, {"sdls_mode": 4}, {"nonce": bytes(14)}):
+            with self.assertRaises(ValueError, msg=str(kwargs)):
+                tc_frame_encoder(**kwargs)
 
 
 if __name__ == '__main__':

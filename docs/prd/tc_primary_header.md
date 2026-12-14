@@ -3,20 +3,21 @@
 ## Purpose
 
 Builds and prepends the CCSDS 232.0-B-4 TC Transfer Frame Primary Header
-(TFPH, 5 bytes) to a PDU's payload. The last framing step before the
-frame is CRC-protected and channel-coded — see
+(TFPH, 5 bytes) to a PDU's payload. With SDLS the security fields are
+added to the finished frame after it, then the FECF — see
 [architecture.md](../architecture.md).
 
 ## Pipeline position
 
-TX chain, between `sdls_header` and the stock `digital.crc_append`:
+TX chain, between `encapsulation_header` and `sdls_apply`:
 
 ```
-sdls_header.out → tc_primary_header.in
-tc_primary_header.out → digital.crc_append.in (stock block)
+encapsulation_header.out → tc_primary_header.in
+tc_primary_header.out → sdls_apply.in (without SDLS: digital.crc_append.in, stock block)
 ```
 
-`crc_append` appends the CCSDS FECF (2 bytes) *after* this block, based
+`sdls_apply` raises `frame_length` by what it adds. `crc_append` appends the
+CCSDS FECF (2 bytes) *after* this block, based
 on `frame_length` in the header this block builds — this block must
 account for those 2 bytes in `frame_length` without adding them itself
 (see `is_crc_used` below).

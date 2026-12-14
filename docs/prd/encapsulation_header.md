@@ -78,7 +78,7 @@ VCA/Bitstream encapsulation, is unimplemented).
 None currently. The header's wire format is defined once, in
 `python/soarr/common/encapsulation_packet.py` (`build_header`, `parse_header`,
 `HEADER_STRUCT`, `LENGTH_OF_LENGTH_TABLE`), and shared with
-`ccsds_reader` and `sdls_authentication_verify`; this block builds
+`encapsulation_parser` and `tm_packets`; this block builds
 its header with `header_for_payload` and exposes the shared
 `LENGTH_OF_LENGTH_TABLE` as a class attribute.
 

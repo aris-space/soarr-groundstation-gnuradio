@@ -42,6 +42,7 @@ gr_python_install(FILES common/__init__.py
     common/sdls_header.py
     common/sdls_header_parser.py
     common/sdls_constants.py
+    common/sdls_frame.py
     common/encapsulation_header.py
     common/encapsulation_packet.py
     common/fecf.py

@@ -124,11 +124,11 @@ class layout(gr.top_block):
 
         # Left-to-right, top-to-bottom functional flow.
         self.msg_connect((self.inject_db, "out"), (self.encapsulation_header, "in"))
-        self.msg_connect((self.encapsulation_header, "out"), (self.sdls_encryption, "in"))
-        self.msg_connect((self.sdls_encryption, "out"), (self.sdls_authentication, "in"))
-        self.msg_connect((self.sdls_authentication, "out"), (self.sdls_header, "in"))
-        self.msg_connect((self.sdls_header, "out"), (self.tc_primary_header, "in"))
-        self.msg_connect((self.tc_primary_header, "out"), (self.crc_append, "in"))
+        self.msg_connect((self.encapsulation_header, "out"), (self.tc_primary_header, "in"))
+        self.msg_connect((self.tc_primary_header, "out"), (self.sdls_encryption, "in"))
+        self.msg_connect((self.sdls_encryption, "out"), (self.sdls_header, "in"))
+        self.msg_connect((self.sdls_header, "out"), (self.sdls_authentication, "in"))
+        self.msg_connect((self.sdls_authentication, "out"), (self.crc_append, "in"))
         self.msg_connect((self.crc_append, "out"), (self.lfsr_scrambler, "in"))
         self.msg_connect((self.lfsr_scrambler, "out"), (self.bch_encoder, "message"))
         self.msg_connect((self.bch_encoder, "codewords"), (self.cltu_framer, "in"))
@@ -379,117 +379,6 @@ class qa_tx_chain(gr_unittest.TestCase):
         self.assertEqual(self._pmt_get_int(out_meta, "vcid"), TEST_VCID)
         self.assertEqual(out_bytes[-len(PAYLOAD_BYTES):], PAYLOAD_BYTES)
 
-    def test_005_sdls_header_real_handler(self):
-        """Verify the real SDLS header block prepends SPI and IV bytes and removes consumed metadata."""
-
-        FRAME_ID = 21
-        SPI_BYTES = bytes([0x12, 0x34])
-        SDLS_COUNTER = 0
-        PAYLOAD_BYTES = bytes([0x55, 0x66, 0x77])
-
-        block = sdls_header()
-        captured = []
-        original_pub = self._capture_specific_port(block, "out", captured)
-
-        meta = pmt.make_dict()
-        meta = pmt.dict_add(meta, pmt.intern("spi"), pmt.init_u8vector(len(SPI_BYTES), list(SPI_BYTES)))
-        meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.from_long(SDLS_COUNTER))
-        meta = pmt.dict_add(meta, pmt.intern("frame_id"), pmt.from_long(FRAME_ID))
-        msg = pmt.cons(meta, pmt.init_u8vector(len(PAYLOAD_BYTES), list(PAYLOAD_BYTES)))
-
-        try:
-            block.add_header(msg)
-        finally:
-            self._restore_port(block, original_pub)
-
-        self.assertEqual(len(captured), 1)
-
-        out_msg = captured[0]
-        out_meta = pmt.car(out_msg)
-        out_body = pmt.cdr(out_msg)
-        out_bytes = bytes(pmt.u8vector_elements(out_body))
-
-        self.assertTrue(pmt.dict_has_key(out_meta, pmt.intern("frame_id")))
-        self.assertFalse(pmt.dict_has_key(out_meta, pmt.intern("spi")))
-        self.assertEqual(out_bytes, SPI_BYTES + SDLS_COUNTER.to_bytes(4, byteorder="big") + PAYLOAD_BYTES)
-
-    def test_006_sdls_encryption_real_handler(self):
-        """Verify the real SDLS encryption block encrypts with AES-CTR and removes the key from metadata."""
-
-        FRAME_ID = 42
-        KEY_BYTES = bytes(range(32))
-        COUNTER = 23
-        PAYLOAD_BYTES = bytes([0x10, 0x20, 0x30, 0x40, 0x50])
-
-        block = sdls_encryption(encryption_state=True, nonce=bytes(8))
-        captured = []
-        original_pub = self._capture_specific_port(block, "out", captured)
-        expected_ciphertext = AES.new(KEY_BYTES, AES.MODE_CTR, nonce=bytes(8) + COUNTER.to_bytes(4, "big"), initial_value=0).encrypt(PAYLOAD_BYTES)
-
-        meta = pmt.make_dict()
-        meta = pmt.dict_add(meta, pmt.intern("crypt_key"), pmt.intern(KEY_BYTES.hex().upper()))
-        meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.from_long(COUNTER))
-        meta = pmt.dict_add(meta, pmt.intern("frame_id"), pmt.from_long(FRAME_ID))
-        msg = pmt.cons(meta, pmt.init_u8vector(len(PAYLOAD_BYTES), list(PAYLOAD_BYTES)))
-
-        try:
-            block.add_encryption(msg)
-        finally:
-            self._restore_port(block, original_pub)
-
-        self.assertEqual(len(captured), 1)
-
-        out_msg = captured[0]
-        out_meta = pmt.car(out_msg)
-        out_body = pmt.cdr(out_msg)
-        out_bytes = bytes(pmt.u8vector_elements(out_body))
-
-        self.assertTrue(pmt.dict_has_key(out_meta, pmt.intern("sdls_counter")))
-        self.assertTrue(pmt.dict_has_key(out_meta, pmt.intern("frame_id")))
-        self.assertFalse(pmt.dict_has_key(out_meta, pmt.intern("crypt_key")))
-        self.assertEqual(self._pmt_get_int(out_meta, "sdls_counter"), COUNTER)
-        self.assertEqual(out_bytes, expected_ciphertext)
-
-    def test_007_sdls_authentication_real_handler(self):
-        """Verify the real SDLS authentication block appends a CMAC tag and removes the auth key."""
-
-        FRAME_ID = 99
-        KEY_BYTES = bytes(range(32, 64))
-        COUNTER = 31
-        PAYLOAD_BYTES = bytes([0xA1, 0xB2, 0xC3, 0xD4])
-
-        block = sdls_authentication(authentication_state=True, nonce=bytes(8))
-        captured = []
-        original_pub = self._capture_specific_port(block, "out", captured)
-        mac_input = bytes(8) + COUNTER.to_bytes(4, "big") + bytes(4) + PAYLOAD_BYTES
-        expected_tag = CMAC.new(KEY_BYTES, ciphermod=AES)
-        expected_tag.update(mac_input)
-        expected_tag_bytes = expected_tag.digest()
-
-        meta = pmt.make_dict()
-        meta = pmt.dict_add(meta, pmt.intern("auth_key"), pmt.intern(KEY_BYTES.hex().upper()))
-        meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.from_long(COUNTER))
-        meta = pmt.dict_add(meta, pmt.intern("frame_id"), pmt.from_long(FRAME_ID))
-        msg = pmt.cons(meta, pmt.init_u8vector(len(PAYLOAD_BYTES), list(PAYLOAD_BYTES)))
-
-        try:
-            block.add_authentication(msg)
-        finally:
-            self._restore_port(block, original_pub)
-
-        self.assertEqual(len(captured), 1)
-
-        out_msg = captured[0]
-        out_meta = pmt.car(out_msg)
-        out_body = pmt.cdr(out_msg)
-        out_bytes = bytes(pmt.u8vector_elements(out_body))
-
-        self.assertTrue(pmt.dict_has_key(out_meta, pmt.intern("sdls_counter")))
-        self.assertTrue(pmt.dict_has_key(out_meta, pmt.intern("frame_id")))
-        self.assertFalse(pmt.dict_has_key(out_meta, pmt.intern("auth_key")))
-        self.assertEqual(self._pmt_get_int(out_meta, "sdls_counter"), COUNTER)
-        self.assertEqual(out_bytes, PAYLOAD_BYTES + expected_tag_bytes)
-
     def test_008_encapsulation_header_real_handler(self):
         """Verify the real encapsulation header block prepends the expected CCSDS header bytes."""
 
@@ -615,8 +504,7 @@ class qa_tx_chain(gr_unittest.TestCase):
         """Verify system_tester tracks a packet through the real, unmodified TX chain.
 
         sdls.security_header.sdls_counter, where inject_db puts it,
-        survives every block in this chain (sdls_header only deletes a
-        top-level copy), so it's read from cltu_framer's real captured
+        survives every block in this chain, so it's read from cltu_framer's real captured
         output as-is, with no patching. bch_encoder encodes the
         frame into one PDU of codewords, so cltu_framer publishes exactly
         one CLTU for a single injected packet, handed to handle_received
@@ -758,13 +646,12 @@ class qa_tx_chain(gr_unittest.TestCase):
         self.assertEqual(spi, REAL_CHAIN_SPI)
         self.assertEqual(sdls_counter, REAL_CHAIN_SDLS_COUNTER)
 
-        protected = frame[sdls_start + 6:-CRC_APPEND_NUM_BITS // 8]
-        ciphertext, mac = protected[:-MAC_BYTES], protected[-MAC_BYTES:]
-        counter_block = DEFAULT_NONCE + REAL_CHAIN_SDLS_COUNTER.to_bytes(4, "big") + bytes(4)
+        authenticated = frame[:-MAC_BYTES - CRC_APPEND_NUM_BITS // 8]
+        ciphertext, mac = authenticated[sdls_start + 6:], frame[len(authenticated):len(authenticated) + MAC_BYTES]
 
-        # sdls_authentication: tag computed with the nested sdls_counter.
+        # sdls_authentication: the MAC covers the frame from its first byte.
         cmac = CMAC.new(bytes.fromhex(TEST_AUTH_KEY), ciphermod=AES)
-        cmac.update(counter_block + ciphertext)
+        cmac.update(authenticated)
         cmac.verify(mac)
 
         # sdls_encryption: encrypted with the nested sdls_counter.

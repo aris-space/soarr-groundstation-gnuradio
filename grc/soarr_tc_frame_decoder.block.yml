@@ -4,7 +4,7 @@ category: '[Soarr]/TC (Telecommand)'
 
 templates:
   imports: from gnuradio import soarr
-  make: soarr.tc_frame_decoder(${threshold}, ${scid_filter_enable}, ${scid}, ${vcid_filter_enable}, ${vcid}, ${sdls_mode}, ${encapsulation_used})
+  make: soarr.tc_frame_decoder(${threshold}, ${scid_filter_enable}, ${scid}, ${vcid_filter_enable}, ${vcid}, ${sdls})
 
 parameters:
 - id: threshold
@@ -33,14 +33,8 @@ parameters:
   dtype: int
   default: 0
   hide: ${ 'none' if vcid_filter_enable == 'True' else 'all' }
-- id: sdls_mode
-  label: SDLS Mode
-  dtype: enum
-  options: ['3', '1', '2', '0']
-  option_labels: [Encryption and Authentication, Encryption only, Authentication only, No SDLS]
-  default: '3'
-- id: encapsulation_used
-  label: Encapsulation
+- id: sdls
+  label: SDLS
   dtype: enum
   options: ['True', 'False']
   option_labels: [Used, Not used]
@@ -62,12 +56,12 @@ outputs:
   optional: 0
 
 documentation: |-
-  Received bit stream to parsed TC transfer frames (CCSDS 231.0-B / 232.0-B) in one block: start-sequence correlator, TC CLTU Deframer, TC Frame Receiver (BCH, derandomizer, reassembly), FECF check, TC Frame Parser. A frame that fails the FECF check is dropped.
+  Received bit stream to TC transfer frames (CCSDS 231.0-B / 232.0-B) in one block: start-sequence correlator, TC CLTU Deframer, TC Frame Receiver (BCH, derandomizer, reassembly), FECF check, SDLS Header Parser (with SDLS used). A frame that fails the FECF check is dropped.
 
-  Everything CCSDS fixes is built in: the CLTU sequences, the BCH code, the randomizer, the FECF CRC. Start Sequence Errors is the number of bit errors allowed in the CLTU start (and tail) sequence. SDLS Mode and Encapsulation must match the sender.
+  Everything CCSDS fixes is built in: the CLTU sequences, the BCH code, the randomizer, the FECF CRC. Start Sequence Errors is the number of bit errors allowed in the CLTU start (and tail) sequence.
 
   Ports:
   - in: unpacked bits (one bit per byte, 0/1), e.g. from a Binary Slicer after the demodulator.
-  - out: one PDU per frame, the data field with the parsed header fields in the metadata, for the Key Database (RX) and SDLS Process.
+  - out: one PDU per frame, the whole frame without the FECF, with the security header's fields in the metadata, for Key Database (RX), SDLS Process and TC Frame Parser. Without SDLS connect it to TC Frame Parser.
 
 file_format: 1

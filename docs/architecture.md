@@ -46,11 +46,11 @@ flowchart LR
     dataCreator -- "test payload" --> Injectdb
     Injectdb -. "db_call / db_callback (key/SPI lookup)" .-> dbClient
     Injectdb -- out --> encapsulationHeader
-    encapsulationHeader --> sdlsEncryption
-    sdlsEncryption --> sdlsAuthentication
-    sdlsAuthentication --> sdlsHeader
-    sdlsHeader --> tcPrimaryHeader
-    tcPrimaryHeader --> crcAppend
+    encapsulationHeader --> tcPrimaryHeader
+    tcPrimaryHeader --> sdlsEncryption
+    sdlsEncryption --> sdlsHeader
+    sdlsHeader --> sdlsAuthentication
+    sdlsAuthentication --> crcAppend
     crcAppend --> lfsrScrambler
     lfsrScrambler --> bchEncoder
     bchEncoder --> cltuFramer
@@ -63,11 +63,15 @@ flowchart LR
 `db_client` is a query/response side-channel off `inject_db` (`db_call`/
 `db_callback` ports) — not a parallel input into the main chain. Only
 `inject_db`'s `out` port feeds `encapsulation_header`. This instance runs
-with `role="tx"`: the database assigns the SDLS counter and frame sequence
-number, replacing any the payload source set.
+with `role="tx"`: the database assigns the SDLS counter, replacing any the
+payload source set.
 
-Order is encrypt-then-authenticate (`sdls_encryption` before
-`sdls_authentication`) — confirmed, not open.
+SDLS works on the transfer frame, after its primary header is built: the
+data field is encrypted, the security header inserted, and the MAC computed
+over all of it, headers included (encrypt-then-authenticate). See
+[sdls_apply](prd/sdls_apply.md) for the secured frame. Every TC frame is
+Type-B with sequence number 0: there is no COP-1, so the link gives no
+delivery guarantee (see [tc_primary_header](prd/tc_primary_header.md)).
 
 `plop_modulator` is the TX chain's end: it BPSK-modulates the CLTUs
 (differential encoding, root-raised-cosine pulse shaping) straight into
@@ -117,6 +121,7 @@ flowchart LR
     cltuDeframer["cltu_deframer"]
     ccsdsReceiver["ccsds_receiver (internal: BCH-decode, descramble,<br/>TFPH search, frame reassembly, dispatch)"]
     crcCheck["digital.crc_check (stock block)"]
+    sdlsHeaderParser["sdls_header_parser"]
     ccsdsReader["ccsds_reader"]
     InjectdbRx["inject_db (RX instance)"]
     dbClientRx["db_client (RX instance)"]
@@ -129,12 +134,13 @@ flowchart LR
 
     cltuDeframer -- stream in --> ccsdsReceiver
     ccsdsReceiver --> crcCheck
-    crcCheck --> ccsdsReader
-    ccsdsReader -- "debug (its real output port)" --> InjectdbRx
+    crcCheck --> sdlsHeaderParser
+    sdlsHeaderParser --> InjectdbRx
     InjectdbRx -. "db_call / db_callback (key/SPI lookup)" .-> dbClientRx
     InjectdbRx --> sdlsAuthenticationVerify
     sdlsAuthenticationVerify --> sdlsDecryption
-    sdlsDecryption --> encapsulationParser
+    sdlsDecryption --> ccsdsReader
+    ccsdsReader -- "debug (its real output port)" --> encapsulationParser
 
     cltuDeframer -.-> bchDecoder
     bchDecoder -.-> lfsrDescrambler
@@ -146,21 +152,20 @@ flowchart LR
 them internally, alongside frame reassembly and TFPH search logic that
 exists nowhere else.
 
-`digital.crc_check` sits between `ccsds_receiver` and `ccsds_reader`,
-checking the FECF — the RX-side counterpart to TX's `digital.crc_append`.
-It has two output ports, `fail` and `ok`; `tc_frame_decoder` wires only
-`ok` to `ccsds_reader`, so a frame that fails the FECF check is dropped
-there.
+`digital.crc_check` sits between `ccsds_receiver` and
+`sdls_header_parser`, checking and removing the FECF — the RX-side
+counterpart to TX's `digital.crc_append`. It has two output ports, `fail`
+and `ok`; `tc_frame_decoder` wires only `ok`, so a frame that fails the FECF
+check is dropped there.
 
-`ccsds_reader`'s output port is named `debug`, but it's actually its real,
-only output — not a diagnostic-only tap: it is `tc_frame_decoder`'s
-output, which goes on to the RX key lookup.
+`sdls_header_parser` reads SCID, VCID, SPI and counter into the metadata and
+leaves the frame as it is, since its MAC covers them. A second
+`inject_db`/`db_client` pair then fetches the keys for that SPI. It runs
+with `role="rx"`: the counter read from the received frame is kept, not
+replaced by the RX database's.
 
-A second `inject_db`/`db_client` pair sits between `ccsds_reader` and
-`sdls_authentication_verify`, mirroring the TX-side key lookup and
-fetching the SDLS key material needed for verification and decryption.
-It runs with `role="rx"`: the counters read from the received frame are
-kept, not replaced by the RX database's.
+`ccsds_reader` parses the primary header only after SDLS, from the verified
+frame. Its output port is named `debug`, but it is its real, only output.
 
 The dashed `cltu_deframer → bch_decoder → lfsr_descrambler` path (bottom)
 is a separate, standalone GRC-wireable chain, exercised only by
@@ -169,28 +174,28 @@ at the physical/FEC layer and never reaches frame reassembly or TFPH
 search. It stays GRC-exposed as an internal primitive, useful for isolating
 bugs at exactly that layer.
 
-### SDLS verify-then-decrypt order — confirmed
+### SDLS verify-then-decrypt order
 
-The order shown above (`sdls_authentication_verify` before
-`sdls_decryption`) is required by the crypto construction:
-`sdls_authentication_verify`'s CMAC tag is computed over the
-still-encrypted bytes; `sdls_decryption`'s AES-CTR transforms those same
-bytes. Decrypting first would break tag verification for any real payload.
+`sdls_authentication_verify` comes before `sdls_decryption`: the MAC is
+computed over the encrypted data, so decrypting first would make it fail.
+`sdls_decryption` also removes the security header, so the frame parsers
+after it see the frame as it was before SDLS, and `encapsulation_parser`
+finds the packet in the clear. `python/soarr/tests/qa_sdls_rx_chain.py`
+covers the chain for encrypted and authenticated-only frames.
 
-`sdls_process` wires it this way
-(`sdls_authentication_verify.out → sdls_decryption.in`), and
-`tc_loopback_sim.grc` delivers every payload byte-identical with
-SDLS encryption and authentication on.
+### TM with SDLS
 
-### Encapsulation header removed after decryption
+The same SDLS blocks secure TM frames, with `frame_type` "tm":
 
-TX adds the encapsulation header before `sdls_encryption`, so with
-encryption on the header is ciphertext until `sdls_decryption` has run.
-`ccsds_reader` therefore parses and strips it only when encryption is
-off (`sdls_type` 0 or 2); with encryption (`sdls_type` 1 or 3) it leaves
-the header in the data, and `encapsulation_parser` strips it after
-decryption. Both paths are covered end to end by
-`python/soarr/tests/qa_sdls_rx_chain.py`.
+```
+TX: encapsulation_header → tm_frame_encoder → key_database → sdls_apply → digital.crc_append → Reed-Solomon …
+RX: … Reed-Solomon → digital.crc_check → sdls_header_parser → key_database → sdls_process → tm_frame_decoder → encapsulation_parser
+```
+
+A TM frame has a fixed length, so `tm_frame_encoder` leaves room for what
+SDLS and the CRC add (its `sdls_mode`). The Key Database follows it, so that
+every frame of a split packet gets its own counter.
+`python/soarr/tests/qa_tm_sdls_chain.py` runs this chain.
 
 ## Hierarchical blocks
 
@@ -202,14 +207,14 @@ flowgraphs are built from them:
 | Hierarchical block | Replaces |
 |---|---|
 | `key_database` | `inject_db` + `db_client` (TX and RX, by role) |
-| `sdls_apply` | `sdls_encryption` → `sdls_authentication` → `sdls_header` |
-| `tc_frame_encoder` | `tc_primary_header` → `digital.crc_append` → `lfsr_scrambler` → `bch_encoder` → `cltu_framer` |
-| `tc_frame_decoder` | `digital.correlate_access_code_tag_bb` → `cltu_deframer` → `ccsds_receiver` → `digital.crc_check` → `ccsds_reader` |
+| `sdls_apply` | `sdls_encryption` → `sdls_header` → `sdls_authentication` |
+| `tc_frame_encoder` | `tc_primary_header` → `sdls_apply` → `digital.crc_append` → `lfsr_scrambler` → `bch_encoder` → `cltu_framer` |
+| `tc_frame_decoder` | `digital.correlate_access_code_tag_bb` → `cltu_deframer` → `ccsds_receiver` → `digital.crc_check` → `sdls_header_parser` |
 | `sdls_process` | `sdls_authentication_verify` → `sdls_decryption` |
 
 So the TX chain reads `data_creator → key_database → encapsulation_header
-→ sdls_apply → tc_frame_encoder → plop_modulator`, and the RX chain
-`tc_frame_decoder → key_database → sdls_process → encapsulation_parser`.
+→ tc_frame_encoder → plop_modulator`, and the RX chain `tc_frame_decoder →
+key_database → sdls_process → ccsds_reader → encapsulation_parser`.
 
 ## Ground-tooling (not signal chain)
 

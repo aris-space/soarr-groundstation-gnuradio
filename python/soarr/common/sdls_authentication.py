@@ -6,253 +6,69 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-
-import pmt
-from gnuradio import gr
-
-from Crypto.Hash import CMAC
 from Crypto.Cipher import AES
+from Crypto.Hash import CMAC
+from gnuradio import gr
+import pmt
 
+from . import sdls_frame
 
-from .sdls_constants import NONCE_LEN, SDLS_COUNTER_MAX as COUNTER_MAX, SDLS_COUNTER_MIN as COUNTER_MIN, initial_counter_block
 
 class sdls_authentication(gr.basic_block):
     """
-    Compute and append a CMAC authentication tag to a PDU's payload
-    (CCSDS 355.0-B-1 SDLS).
-
-    Reads the key (`auth_key`) and per-message counter (`sdls_counter`)
-    from the input PDU's metadata dict, computes an AES-CMAC tag over
-    (AES counter block || payload), and appends the 16-byte tag to the
-    payload. Removes `auth_key` from the outgoing metadata; `sdls_counter`
-    and every other metadata key pass through unchanged.
+    Append an AES-256-CMAC (16 bytes) to a transfer frame, the last step of
+    SDLS ApplySecurity (CCSDS 355.0-B-2). The MAC covers the frame's
+    headers, the security header and the (encrypted) data field, so none of
+    them can be changed (see sdls_frame.authentication_payload). Raises a
+    TC frame's length field before computing it.
     """
-    def __init__(self, authentication_state:bool=True, nonce:bytes=b"\x00" * NONCE_LEN):
+
+    def __init__(self, authentication_state: bool = True, frame_type: str = sdls_frame.TC):
         """
         Args:
-            authentication_state (bool): if False, add_authentication
-                becomes a passthrough after its shape checks - no
-                key/counter validation; only `auth_key` is removed from
-                the metadata.
-            nonce (bytes): fixed 8-byte value combined with the
-                per-message sdls_counter into the 16-byte block prepended
-                to the payload before computing the CMAC tag (see
-                sdls_constants). Never
-                transmitted - RX's sdls_authentication_verify must be
-                configured with the identical value out-of-band.
-                Independent of sdls_encryption's own nonce parameter.
+            authentication_state (bool): False passes frames through
+                unchanged; only `auth_key` is removed from the metadata.
+            frame_type (str): "tc" or "tm".
 
         Raises:
-            TypeError: nonce is not bytes-like.
-            ValueError: nonce is not exactly 8 bytes.
+            ValueError: frame_type is neither.
         """
-        gr.basic_block.__init__(self,
-            name="SDLS Authentication",
-            in_sig=None,
-            out_sig=None)
+        gr.basic_block.__init__(self, name="SDLS Authentication", in_sig=None, out_sig=None)
 
-        self.authentication_state = authentication_state
+        self.authentication_state = bool(authentication_state)
+        self.frame_type = sdls_frame.check_frame_type(frame_type)
 
-        if not isinstance(nonce, (bytes, bytearray)):
-            raise TypeError("nonce must be bytes-like")
-        if len(nonce) != NONCE_LEN:
-            raise ValueError(f"nonce must be exactly {NONCE_LEN} bytes")
-
-        self.nonce = bytes(nonce)
-
-        # Message ports
         self.message_port_register_in(pmt.intern("in"))
         self.message_port_register_out(pmt.intern("out"))
-
-        # Handler
         self.set_msg_handler(pmt.intern("in"), self.add_authentication)
-
-
-    def _extract_secret(self, dict_msg) -> bytes | None:
-        """
-        Args:
-            dict_msg (pmt_dict): PDU metadata dict.
-
-        Returns:
-            bytes | None: 32-byte AES-256 key, or None if `auth_key` is
-                absent, malformed, or the wrong length.
-        """
-        # Extract and validate the authentication key from dict
-        if not pmt.dict_has_key(dict_msg, pmt.intern("auth_key")):
-            self.logger.error(f"Received dict message with missing auth_key: {dict_msg}")
-            return None # Early exit if auth_key is absent
-
-        key = pmt.dict_ref(dict_msg, pmt.intern("auth_key"), pmt.PMT_NIL)
-
-        # Parse the key as bytes.
-        if pmt.is_symbol(key):
-            key_str = pmt.symbol_to_string(key).strip()
-            try:
-                secret = bytes.fromhex(key_str)
-            except ValueError:
-                self.logger.error(f"auth_key symbol must be a valid hex string: {key_str}")
-                return None
-        elif pmt.is_u8vector(key):
-            secret = bytes(pmt.u8vector_elements(key))
-        else:
-            self.logger.error(f"Received auth_key of unsupported type (expected symbol hex string or u8vector): {key}")
-            return None # Early exit if auth_key is of unsupported type
-
-        if len(secret) != 32:
-            self.logger.error(f"auth_key length must be exactly 32 bytes (AES-256): {len(secret)}")
-            return None
-
-        return secret
-
-    def _extract_counter(self, dict_msg)->int|None:
-        """
-        Args:
-            dict_msg (pmt_dict): PDU metadata dict.
-
-        Returns:
-            int | None: sdls_counter in range 0 to 2^32-1, checked first at
-                dict_msg["sdls_counter"], falling back to
-                dict_msg["sdls"]["security_header"]["sdls_counter"] only
-                if the top-level key is absent. None if neither is
-                present, the value isn't an integer PMT, or it's out of
-                range.
-        """
-        # Extract and validate the SDLS counter value from dict.
-        if pmt.dict_has_key(dict_msg, pmt.intern("sdls_counter")):
-            counter = pmt.dict_ref(dict_msg, pmt.intern("sdls_counter"), pmt.PMT_NIL)
-        else:
-            counter = pmt.PMT_NIL
-            sdls = pmt.dict_ref(dict_msg, pmt.intern("sdls"), pmt.PMT_NIL)
-            if not pmt.eqv(sdls, pmt.PMT_NIL) and pmt.is_dict(sdls):
-                security_header = pmt.dict_ref(sdls, pmt.intern("security_header"), pmt.PMT_NIL)
-                if not pmt.eqv(security_header, pmt.PMT_NIL) and pmt.is_dict(security_header):
-                    counter = pmt.dict_ref(security_header, pmt.intern("sdls_counter"), pmt.PMT_NIL)
-
-        if pmt.eqv(counter, pmt.PMT_NIL):
-            self.logger.error(f"Received dict message with empty sdls_counter: {dict_msg}")
-            return None # Early exit if counter is empty
-
-        if not (pmt.is_integer(counter) or pmt.is_uint64(counter)):
-            self.logger.error(f"sdls_counter must be an integer PMT value: {counter}")
-            return None
-
-        # Counter is an integer PMT
-        if pmt.is_uint64(counter):
-            counter = int(pmt.to_uint64(counter))
-        else:
-            counter = int(pmt.to_long(counter))
-
-        # Validate counter range
-        if counter < COUNTER_MIN or counter > COUNTER_MAX:
-            self.logger.error(f"sdls_counter exceeds its range ({COUNTER_MIN}..{COUNTER_MAX}); aborting message processing. Value: {counter}")
-            return None
-
-        return counter
-
-    def _get_authentication_tag(self, secret:bytes, counter:int, payload_u8vector) -> bytes:
-        """
-        Args:
-            secret (bytes): 32-byte AES-256 key.
-            counter (int): sdls_counter, 0 to 2^32-1.
-            payload_u8vector (pmt_u8vector): payload to authenticate.
-
-        Returns:
-            bytes: 16-byte AES-CMAC tag over (AES counter block || payload).
-
-        Raises:
-            ValueError: self.nonce or counter is out of range (defensive
-                - both are already validated before this is called).
-        """
-        # Convert payload from PMT u8vector to bytes
-        payload_bytes = bytes(pmt.u8vector_elements(payload_u8vector))
-
-        # Data to Authenticate: (CTR counter block || payload)
-        data_to_authenticate = initial_counter_block(self.nonce, counter) + payload_bytes
-
-        # Compute CMAC tag
-        cobj = CMAC.new(secret, ciphermod=AES)
-        cobj.update(data_to_authenticate)
-        mac_tag = cobj.digest()
-
-        return mac_tag
-
 
     def add_authentication(self, msg):
         """
         Args:
-            msg (pmt_pair): PDU with metadata dict (must include
-                `auth_key` and `sdls_counter`) and u8vector payload.
+            msg (pmt_pair): PDU with a transfer frame without FECF, security
+                header included, and, if authentication_state is True,
+                `auth_key` in the metadata.
 
         Publishes:
-            "out" (pmt_pair): PDU with `auth_key` removed from metadata
-                and a 16-byte AES-CMAC tag appended to the payload. If
-                authentication_state is False, republishes the input
-                payload untagged instead (after the same shape checks),
-                still with `auth_key` removed.
+            "out" (pmt_pair): the frame with the MAC appended, and the
+                metadata without `auth_key`.
 
         Drops when:
-            - msg is not a PDU pair (error - malformed input at the TX boundary, not raw RF noise)
-            - metadata is not a dict (error - same)
-            - payload is not a u8vector (error - same)
-            - auth_key is absent, malformed, or not 32 bytes (error - same)
-            - sdls_counter is absent, non-integer, or out of range (error - same)
-            - tag computation, passthrough, or publishing fails, in either the tagging or the authentication_state=False passthrough path (error - same)
+            - msg is not a PDU with a dict and a u8vector (error - malformed input at the TX boundary, not raw RF noise)
+            - the frame is shorter than its headers and the security header, or a TC frame gets too long (error - same)
+            - auth_key is absent or invalid (error - same)
+            - computing the MAC or publishing fails (error - same)
         """
-        # Expecting a PDU with a dict containing 'auth_key' and 'sdls_counter', and a u8vector payload.
-
-        # Full body wrapped in catch-log-drop, including the final
-        # publish - a raise anywhere in here, including from
-        # message_port_pub itself, must never escape this handler.
         try:
-            if not pmt.is_pair(msg):
-                self.logger.error(f"Received non-PDU message: {msg}")
-                return # Early exit if message is not a pair (dict, payload)
-
-            dict_msg = pmt.car(msg)
-            payload_u8vector = pmt.cdr(msg)
-
-            if not pmt.is_dict(dict_msg):
-                self.logger.error(f"Received non-dict message: {dict_msg}")
-                return # Early exit if message is not a dict
-
-            if not pmt.is_u8vector(payload_u8vector):
-                self.logger.error(f"Received non-u8vector payload: {payload_u8vector}")
-                return # Early exit if payload is not a u8vector
-
-            if self.authentication_state is False:
-                self.logger.info(f"No authentication applied since authentication_state is False. Passing through message.")
-                # Still drop the key: nothing downstream needs it.
-                self.message_port_pub(pmt.intern("out"), pmt.cons(pmt.dict_delete(dict_msg, pmt.intern("auth_key")), payload_u8vector))
-                return # Early exit if authentication is disabled
-
-            # Extract the secret key from the message dict, with validation.
-            secret_bytes = self._extract_secret(dict_msg)
-            if secret_bytes is None:
-                return
-
-            # Extract the counter value from the message dict, with validation.
-            counter = self._extract_counter(dict_msg)
-            if counter is None:
-                return
-
-            # Compute the authentication tag (CMAC) over the nonce+counter and payload.
-            mac_tag = self._get_authentication_tag(secret_bytes, counter, payload_u8vector)
-
-            #  Append authentication tag.
-            payload_bytes = bytes(pmt.u8vector_elements(payload_u8vector))
-            out_payload = payload_bytes + mac_tag
-            payload = pmt.init_u8vector(len(out_payload), list(out_payload))
-
-            # delete the auth_key from the dict since they are not needed anymore
-            dict_msg = pmt.dict_delete(dict_msg, pmt.intern("auth_key"))
-
-            # sdls_counter is used for downstream SDLS processing, so we keep it in the dict.
-
-            # emit the new PDU with the updated dict and payload
-            new_msg = pmt.cons(dict_msg, payload)
-
-            self.message_port_pub(pmt.intern("out"), new_msg)
-            self.logger.info("OK")
+            meta, frame = sdls_frame.unpack(msg)
+            if self.authentication_state:
+                if len(frame) < sdls_frame.header_bytes(frame, self.frame_type) + sdls_frame.SECURITY_HEADER_BYTES:
+                    raise ValueError("the frame has no security header")
+                mac = CMAC.new(sdls_frame.read_key(meta, "auth_key"), ciphermod=AES)
+                frame = sdls_frame.add_to_frame_length(frame, self.frame_type, sdls_frame.MAC_BYTES)
+                mac.update(sdls_frame.authentication_payload(frame, self.frame_type))
+                frame += mac.digest()
+            meta = pmt.dict_delete(meta, pmt.intern("auth_key"))
+            self.message_port_pub(pmt.intern("out"), sdls_frame.pack(meta, frame))
         except Exception as exc:
-            self.logger.error(f"Failed to compute tag, pass through, or publish message: {exc}")
-            return
+            self.logger.error(f"MAC not added, frame dropped: {exc}.")

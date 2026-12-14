@@ -6,38 +6,41 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-"""The TM chain with SDLS, TX to RX in one flowgraph: the SDLS-protected
-data travels in an encapsulation packet, so the TM frame layer can
-delimit it. Between the frame encoder and the frame decoder the
-metadata is cleared, as on a real link: RX gets SCID, SPI and counter
-from the received bytes only."""
+"""The TM chain with SDLS, TX to RX in one flowgraph. Between the CRCs the
+metadata is cleared, as on a real link: RX gets SCID, SPI and counter from
+the received bytes only."""
 
 import time
 
-from gnuradio import blocks, gr, gr_unittest
+from gnuradio import blocks, digital, gr, gr_unittest
 import pmt
 
 from gnuradio.soarr import (data_creator, encapsulation_header, encapsulation_parser, key_database, sdls_apply,
                             sdls_header_parser, sdls_process, tm_frame_decoder, tm_frame_encoder)
+from gnuradio.soarr.common.fecf import FECF_CRC
 
 SCID = 0x155  # the Key Database's dummy entry
 SPI = 1
-PAYLOAD = bytes(range(256))
+PAYLOAD = bytes(range(256)) * 2  # three frames
+CRC = [FECF_CRC[key] for key in ("num_bits", "poly", "initial_value", "final_xor", "input_reflected", "result_reflected",
+                                 "swap_endianness")]
 
 
 class _link(gr.basic_block):
     """Frames over the air: only the bytes arrive; optionally one byte of
-    the first frame is flipped."""
+    the first frame is changed."""
 
     def __init__(self, flip_at=None):
         gr.basic_block.__init__(self, name="link", in_sig=None, out_sig=None)
         self.flip_at = flip_at
+        self.frames = []
         self.message_port_register_in(pmt.intern("in"))
         self.message_port_register_out(pmt.intern("out"))
         self.set_msg_handler(pmt.intern("in"), self._send)
 
     def _send(self, msg):
         frame = bytearray(pmt.u8vector_elements(pmt.cdr(msg)))
+        self.frames.append(bytes(frame))
         if self.flip_at is not None:
             frame[self.flip_at] ^= 0x01
             self.flip_at = None
@@ -48,17 +51,19 @@ class qa_tm_sdls_chain(gr_unittest.TestCase):
 
     def _run(self, mode, flip_at=None, expected=1, timeout_s=3.0):
         """One payload from the Data Creator through TX, link and RX; the
-        payloads that come out."""
-        source = data_creator(data=PAYLOAD, scid=SCID, spi=SPI)
-        chain = [source, key_database(role="tx", scid=SCID, spi=SPI), sdls_apply(mode=mode), encapsulation_header(),
-                 tm_frame_encoder(scid=SCID, frame_length=223), _link(flip_at), tm_frame_decoder(),
-                 encapsulation_parser(), sdls_header_parser(), key_database(role="rx", scid=SCID, spi=SPI),
-                 sdls_process(mode=mode)]
-        sink = blocks.message_debug()
+        payloads that come out, and the frames that went over the link."""
+        source, link, sink = data_creator(data=PAYLOAD, scid=SCID, spi=SPI), _link(flip_at), blocks.message_debug()
+        secondary = dict(secondary_header=True, secondary_header_data=b"HB9XYZ".hex())
+        chain = [(source, "out"), (encapsulation_header(), "in", "out"),
+                 (tm_frame_encoder(scid=SCID, vcid=2, frame_length=223, fecf=True, sdls_mode=mode, **secondary), "in", "out"),
+                 (key_database(role="tx", scid=SCID, spi=SPI), "in", "out"), (sdls_apply(mode, frame_type="tm"), "in", "out"),
+                 (digital.crc_append(*CRC, 0), "in", "out"), (link, "in", "out"), (digital.crc_check(*CRC, True, 0), "in", "ok"),
+                 (sdls_header_parser("tm"), "in", "out"), (key_database(role="rx", scid=SCID, spi=SPI), "in", "out"),
+                 (sdls_process(mode, frame_type="tm"), "in", "out"), (tm_frame_decoder(), "in", "out"),
+                 (encapsulation_parser(), "in", "out"), (sink, "store")]
         tb = gr.top_block()
         for a, b in zip(chain, chain[1:]):
-            tb.msg_connect((a, "out"), (b, "in"))
-        tb.msg_connect((chain[-1], "out"), (sink, "store"))
+            tb.msg_connect((a[0], a[-1]), (b[0], b[1]))
         tb.start()
         source.to_basic_block()._post(pmt.intern("ping"), pmt.PMT_T)
         deadline = time.time() + timeout_s
@@ -67,18 +72,21 @@ class qa_tm_sdls_chain(gr_unittest.TestCase):
         time.sleep(0.1)
         tb.stop()
         tb.wait()
-        return [bytes(pmt.u8vector_elements(pmt.cdr(sink.get_message(i)))) for i in range(sink.num_messages())]
+        return [bytes(pmt.u8vector_elements(pmt.cdr(sink.get_message(i)))) for i in range(sink.num_messages())], link.frames
 
     def test_001_round_trip_in_every_mode(self):
         for mode in (1, 2, 3):  # encryption only, authentication only, both
-            self.assertEqual(self._run(mode), [PAYLOAD], f"mode {mode}")
+            payloads, frames = self._run(mode)
+            self.assertEqual(payloads, [PAYLOAD], f"mode {mode}")
+            self.assertEqual([len(frame) for frame in frames], [223] * 3)
+            # Each frame has a counter of its own, after the 13 header bytes and the SPI.
+            self.assertEqual([int.from_bytes(frame[15:19], "big") for frame in frames], [0, 1, 2])
 
-    # A flipped byte in the protected data fails the MAC check.
+    # A changed byte - data, or the VCID in the header - is found by the
+    # FECF; the MAC behind it is tested in qa_sdls_blocks.
     def test_002_altered_frame_is_dropped(self):
-        data_field = 6  # the frame's primary header
-        encapsulation_and_security_header = 4 + 6
-        self.assertEqual(self._run(3, flip_at=data_field + encapsulation_and_security_header + 50, expected=0,
-                                   timeout_s=0.5), [])
+        for flip_at in (1, 100):
+            self.assertEqual(self._run(3, flip_at=flip_at, expected=0, timeout_s=0.4)[0], [])
 
 
 if __name__ == '__main__':

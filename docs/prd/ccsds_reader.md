@@ -2,188 +2,57 @@
 
 ## Purpose
 
-Parses a reassembled CCSDS TC transfer frame into its constituent
-headers (TFPH, optional CSP header, optional Encapsulation header,
-optional SDLS security header/trailer, FECF) and republishes the parsed
-fields as PDU metadata alongside the extracted data payload. See
-[architecture.md](../architecture.md).
+Splits a TC transfer frame into its primary header, published as metadata,
+and its data field: the counterpart of
+[tc_primary_header](tc_primary_header.md). GRC label **TC Frame Parser**,
+category `[Soarr]/TC (Telecommand)/Frame`.
 
 ## Pipeline position
 
-RX chain, after the stock `digital.crc_check` block:
+RX chain, after the security layer, which needs the whole frame:
 
 ```
-ccsds_receiver.out → digital.crc_check.in (stock block, checks the FECF)
-digital.crc_check.ok → ccsds_reader.ccsds
-ccsds_reader.debug → inject_db (RX instance)
+sdls_process.out → ccsds_reader.ccsds      (without SDLS: tc_frame_decoder.out)
+ccsds_reader.debug → encapsulation_parser.in
 ```
-
-Two facts about this wiring belong to the flowgraph, not this block's
-own code, and every example flowgraph with an RX chain
-([examples/](../../examples/)) shows both: (1) only `digital.crc_check`'s
-`ok` output is wired to `ccsds_reader`, so a frame that fails the FECF
-check is dropped there; (2) this block's output port is named `debug`,
-but it is its real, only output, wired onward to the RX `inject_db`.
 
 ## Message ports
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `ccsds` | input | PDU: `(metadata_dict . frame_u8vector)`, payload the full CCSDS-framed byte stream to parse. | `pmt.cons({}, u8vector(frame bytes))` |
-| `debug` | output | PDU: `(metadata_dict . data_u8vector)`. Metadata dict extends the *input* metadata dict (reused, not replaced) with `telecommand.tc_header.*`, `telecommand.frame_error_control_field`, `sdls.security_header.*`, `sdls.security_trailer` (if present), and `encapsulation_header.*` (if present). Payload is the frame's extracted data field only, unchanged. | see Behavior for exact metadata keys |
-
-`decode_ccsds` (the handler registered on `ccsds`) also returns the
-original, unparsed input `msg` on success — this return value is unused
-by anything in this repo.
+| `ccsds` | input | PDU: `(metadata_dict . u8vector)`, one TC transfer frame without FECF, MAC and security header. | `pmt.cons({}, u8vector(21 55 48 38 00 ‖ data))` |
+| `debug` | output | PDU: the data field; metadata plus `telecommand.tc_header` with `tfvn`, `bypass_flag`, `control_flag`, `reserve`, `scid`, `vcid`, `frame_length`, `fsn` (int). Despite its name this is the block's regular output. | `pmt.cons({telecommand: {tc_header: {scid: 341, vcid: 18, …}}}, u8vector(data))` |
 
 ## Parameters
 
-| Name | Type | Default | Notes |
-|---|---|---|---|
-| `sdls_type` | int | `3` | `0`=No SDLS, `1`=Encryption only, `2`=Authentication only, `3`=Both. Validated in `__init__` (raises `ValueError` if outside `0`-`3`). |
-| `encapsulation_used` | bool | `True` | Whether frames carry an Encapsulation Packet Protocol header. It is parsed here only without SDLS encryption (`sdls_type` 0 or 2); see Behavior. Not validated (any truthy/falsy value is accepted as-is) — a bool has no invalid range to check. |
-| `data_type` | int | `0` | `0`=Raw, `1`=CSP (adds a `csp_header` field). Validated in `__init__` (raises `ValueError` if outside `0`-`1`). Genuinely controls `ccsds_message()`'s structure (see Behavior). |
+None.
 
 ## Behavior / edge cases / current error handling
 
-**Structure selection** (`ccsds_message`): builds one of eight possible
-`construct.Struct` layouts from `data_type`, `encapsulation_used`
-(parameter, or an override argument), and `sdls_type`, selected via an
-explicit `if`/`elif` chain covering every combination — always
-`tc_header` (5 bytes) + optional `csp_header` (6 bytes, if
-`data_type=1`) + optional `sdls_security_header` (6 bytes, if
-`sdls_type != 0`) + optional `encapsulation_header` (variable,
-1-8 bytes; only if `encapsulation_used` and `sdls_type` is `0` or `2`)
-+ `data` (computed length) + optional
-`sdls_security_trailer` (16 bytes, only if `sdls_type` is `2` or `3` —
-authentication-bearing) + `frame_error_control_field` (2 bytes, always).
-The `data` field's length is computed from the TFPH's own `frame_length`
-value minus every other section's byte width (`_data_length`, `max(...,
-0)`-clamped against underflow).
+The data field is everything after the 5-byte header. `frame_length` is
+published as transmitted, so with SDLS it counts bytes that are gone by
+now; `ccsds_receiver` has used it to cut the frame, and nothing here
+depends on it. The flags and the sequence number are published, not
+checked.
 
-**Encapsulation header and encryption**: with SDLS encryption
-(`sdls_type` `1` or `3`) the encapsulation header is part of the
-ciphertext — TX adds it before `sdls_encryption` — so this block does not
-parse it even if `encapsulation_used` is set: the header stays at the
-start of the published data, no `encapsulation_header` metadata is
-added, and [encapsulation_parser](encapsulation_parser.md) strips it after
-`sdls_decryption`. `__init__` logs this once at `info`. Without
-encryption the header is plaintext and parsed here as before.
-
-**Encapsulation header's variable width**: `length_of_length` (2 bits of
-the header's first octet) selects between four sub-shapes (0-8 bytes
-total) via `construct`'s `If`/`Switch`. The `user_defined_field` and
-`protocol_id_extension` `Computed` fields are only meaningfully derived
-when `length_of_length >= 0b10`; otherwise their lambda explicitly
-evaluates to Python `None`. Likewise `ccsds_defined_field` and
-`packet_length` are absent (`None`) below their respective
-`length_of_length` thresholds.
-
-**A `None`-valued encapsulation-header field is published as
-`pmt.PMT_NIL`.** `_python_to_pmt` checks for `None` first and returns
-`pmt.PMT_NIL` directly, before any of its other type branches — so a
-minimal (`length_of_length=0`) encapsulation header's `user_defined_field`,
-`protocol_id_extension`, `ccsds_defined_field`, and `packet_length`
-(all Python `None` in that configuration) publish as a real null instead
-of the PMT symbol `"None"`.
-
-**SDLS/TC field duplication in output metadata**: `sdls.security_header`
-carries both `spi` and `security_param_index` (same source value,
-`parsed.sdls_security_header.security_param_index`) — matching
-[data_creator.md](data_creator.md)'s own documented convention for the
-same pair of key names on the TX side. It also carries both
-`sdls_counter` and `initialization_vector` (same source value,
-`parsed.sdls_security_header.initialization_vector`) — there's no
-dedicated `sdls_counter` field anywhere in the SDLS security header's
-wire format (`sdls_security_header()` only defines
-`security_param_index`/`initialization_vector`), so this block
-synthesizes `sdls_counter` by reusing the IV's own value.
-
-**`sdls_security_header`'s width is fixed**: 6 bytes, SPI (2) and IV (4),
-from `sdls_constants`. `sdls_counter` and `initialization_vector` are
-published as uint64, since a PMT long is 32 bits signed on Windows.
-
-**Error handling** (compliant with
-[coding-standards.md](../coding-standards.md),
-[ADR-0003](../adr/0003-message-handler-error-policy.md)): `decode_ccsds`'s
-full body — the `pmt.is_pair(msg)`/`pmt.is_u8vector(in_body)` shape
-checks, parsing, building every metadata dict, extracting `data`, and
-the final `message_port_pub` call — is wrapped in catch-log-drop
-(`except Exception`), all logged at `warn` (matching this block's
-membership in the raw-RF `warn` list).
-
-**Docstrings** (compliant with
-[ADR-0004](../adr/0004-docstring-and-pmt-shape-convention.md)): a real
-class-level summary; full `Args` for `__init__`; full
-`Args`/`Publishes`/`Drops when` for `decode_ccsds` (the message
-handler); full `Args`/`Returns` for `_python_to_pmt` (a PMT-touching
-private helper). `csp_header`, `encapsulation_header`, `sdls_security_header`,
-`sdls_security_trailer`, `tc_header`, `frame_error_control_field`, and
-`ccsds_message` (all non-PMT `construct`-format builders, returning a
-parser/`Struct` object rather than touching PMT directly) already carry
-free-text docstrings describing their wire layout — adequate as-is, not
-ADR-0004's PMT-handler template since they don't touch PMT.
-`_encapsulation_header_length`/`_sdls_header_length` (non-PMT private
-helpers) have none, permitted as-is by
-[coding-standards.md](../coding-standards.md)'s exemption for that
-category.
-
-**Naming**: file, class, GRC block-id, every constructor parameter, and
-every method name are already snake_case — unlike `ccsds_receiver.py`,
-this file has no camelCase naming gap.
-
-**Duplicated overhead computation**: the byte-accounting logic used to
-size the `data` field during parsing (`_data_length`, a closure inside
-`ccsds_message`) is re-derived a second time, independently, inside
-`decode_ccsds` (`total_length`/`overhead` locals) purely to build a
-debug log line — the same arithmetic exists in two places.
+**Error handling** ([ADR-0003](../adr/0003-message-handler-error-policy.md)):
+a message that isn't a PDU with a dict and a u8vector, a frame shorter than
+its header, and any failure while publishing are dropped and logged at
+`error`.
 
 ## CCSDS reference
 
-CCSDS 232.0-B-4 (TC Space Data Link Protocol) for the TFPH (identical
-layout to [ccsds_receiver.md](ccsds_receiver.md)'s own citation) and the
-Frame Error Control Field; CCSDS 355.0-B-1 (SDLS) for the security
-header/trailer layout, cross-referenced against
-[sdls_header.md](sdls_header.md)'s own citation of the same standard on
-the TX side; the Encapsulation Packet Protocol header (CCSDS 133.1-B)
-for the variable-length encapsulation header. Stated per the code's own
-pre-existing field layouts and comments; not independently verified
-against the standards from this repo alone. The CSP (Cubesat Space
-Protocol) header is not a CCSDS standard — it's a separate,
-widely-used-in-practice convention layered on top, included here because
-`data_type=1` selects it.
+CCSDS 232.0-B-4 (TC Space Data Link Protocol), 4.1.2: the primary header.
+
+## Known issues / TODOs
+
+None currently.
 
 ## Test coverage
 
-- `python/soarr/tc/qa_ccsds_reader.py` — 22 test methods: construction with
-  default and several custom parameter combinations
-  (`test_instance_default`, `test_instance_custom_tc_no_security`,
-  `test_instance_csp_encryption`, `test_instance_authentication_only`),
-  `ccsds_message()`'s field-name structure for every combination of
-  optional headers (`test_ccsds_message_structure_minimal`,
-  `_with_csp`, `_with_encapsulation`, `_with_sdls`, `_full`,
-  `test_sdls_encryption_only`, `test_sdls_authentication_only`,
-  `test_sdls_no_security` — structural checks against `subcons` field
-  names, not a build/parse round-trip), an out-of-range `sdls_type` or
-  `data_type` each raising `ValueError` at construction
-  (`test_invalid_sdls_type_raises`, `test_invalid_data_type_raises`),
-  message port registration
-  (`test_message_port_registration`), two full build-then-decode
-  round trips through the real `decode_ccsds` handler
-  (`test_decode_full_packet_outputs_all_fields_and_unchanged_u8vector`,
-  every optional section present; `test_decode_minimal_packet_outputs_fields_and_unchanged_u8vector`,
-  minimal TC-only frame) that check the published payload bytes and a
-  representative sample of metadata fields, a minimal encapsulation
-  header's `None`-valued fields confirmed not to publish as the PMT
-  symbol `"None"` (`test_decode_none_valued_encapsulation_fields_not_published_as_none_symbol`),
-  a non-pair and a non-u8vector-body input each dropped cleanly
-  (`test_decode_non_pair_dropped_cleanly`,
-  `test_decode_non_u8vector_body_dropped_cleanly`), and a mock-forced
-  publish failure proven to be caught and dropped rather than raised
-  through the real handler (`test_decode_publish_failure_dropped_cleanly`).
-- `qa_ccsds_reader.py::test_encryption_keeps_encapsulation_header_in_data` —
-  with `sdls_type` 1 and 3 the struct has no encapsulation header and
-  the published data keeps it, with no `encapsulation_header` metadata.
-- `python/soarr/tests/qa_sdls_rx_chain.py` — real TX blocks → frame → this
-  block → verification → decryption (→ `encapsulation_parser`), payload
-  byte-identical with encryption and with authentication only.
+- `python/soarr/tc/qa_ccsds_reader.py` — 4 test methods: header and data
+  field with other metadata kept (`test_001`), every header bit in its field
+  (`test_002`), malformed input (`test_003`), a publish failure caught
+  (`test_004`).
+- `python/soarr/tests/qa_sdls_rx_chain.py`,
+  `python/soarr/tc/qa_tc_frame_decoder.py::test_003` — in the RX chain.

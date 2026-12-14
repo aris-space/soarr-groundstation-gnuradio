@@ -4,7 +4,7 @@ category: '[Soarr]/Common/SDLS'
 
 templates:
   imports: from gnuradio import soarr
-  make: soarr.sdls_authentication_verify(${authentication_state}, bytes.fromhex('{:016x}'.format(${nonce_hex})))
+  make: soarr.sdls_authentication_verify(${authentication_state}, ${frame_type})
 
 parameters:
 - id: authentication_state
@@ -13,13 +13,12 @@ parameters:
   options: ['True', 'False']
   option_labels: [Enabled, Disabled]
   default: 'True'
-- id: nonce_hex
-  label: Nonce
-  dtype: int
-  default: 0
-
-asserts:
-- ${ nonce_hex >= 0 and nonce_hex <= 0xFFFFFFFFFFFFFFFF }
+- id: frame_type
+  label: Frame Type
+  dtype: enum
+  options: ['"tc"', '"tm"']
+  option_labels: [TC, TM]
+  default: '"tc"'
 
 inputs:
 - label: in
@@ -32,12 +31,12 @@ outputs:
   optional: 0
 
 documentation: |-
-  Verifies and strips the AES-CMAC tag appended by sdls_authentication (CCSDS 355.0-B-1 SDLS). Frames with a wrong tag are dropped.
+  Verifies and removes the AES-CMAC appended by SDLS MAC Adder (CCSDS 355.0-B-2 SDLS). A frame with a wrong MAC is dropped: its data or one of its headers was changed, or the key is another one.
 
   Ports:
-  - in: tagged payload with auth_key and sdls_counter in the metadata, from the RX inject_db.
-  - out: the verified payload without the tag, for sdls_decryption. auth_key is removed from the metadata.
+  - in: received transfer frame without FECF, with auth_key in the metadata, from Key Database (RX).
+  - out: the verified frame without the MAC, for SDLS Decryption. auth_key is removed from the metadata.
 
-  Must come before sdls_decryption: the tag is computed over the encrypted bytes.
+  Must come before SDLS Decryption: the MAC is computed over the encrypted data.
 
 file_format: 1

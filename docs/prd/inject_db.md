@@ -20,7 +20,7 @@ TX: data_creator.out (or another PDU source) → inject_db.in
     inject_db.db_call ⇄ db_client.db_call/db_callback (side-channel)
     inject_db.out → encapsulation_header.in
 
-RX: ccsds_reader.debug → inject_db.in
+RX: sdls_header_parser.out (in tc_frame_decoder on TC) → inject_db.in
     inject_db.db_call ⇄ db_client.db_call/db_callback (side-channel)
     inject_db.out → sdls_authentication_verify.in
 ```
@@ -100,7 +100,7 @@ TX role: the database's value is always written
 to the nested path, and a top-level copy in the `in` metadata is
 removed, so a frame source's fixed placeholder (e.g. `data_creator`'s,
 default 0) never reaches the wire and no counter repeats. In the RX role
-the counter follows the normal rule: the value `ccsds_reader` read from
+the counter follows the normal rule: the value `sdls_header_parser` read from
 the received frame is kept, so the RX database's own counter (which
 doesn't know about lost frames) can't put SDLS authentication out of step.
 `scid`/`vcid` are merged under `telecommand.tc_header`; `spi`/

@@ -231,7 +231,7 @@ blocks:
     bus_source: false
     bus_structure: null
     coordinate:
-    - 2128
+    - 2368
     - 1192.0
     rotation: 0
     state: enabled
@@ -699,12 +699,11 @@ blocks:
     affinity: ''
     alias: ''
     comment: ''
-    encapsulation_used: 'True'
     maxoutbuf: '0'
     minoutbuf: '0'
     scid: '0'
     scid_filter_enable: 'False'
-    sdls_mode: '2'
+    sdls: 'True'
     threshold: '1'
     vcid: '0'
     vcid_filter_enable: 'False'
@@ -728,8 +727,8 @@ blocks:
     maxoutbuf: '0'
     minoutbuf: '0'
     role: '"rx"'
-    scid: 'SCID'
-    spi: 'SPI'
+    scid: SCID
+    spi: SPI
     vcid: '18'
     yaml_path: ''
   states:
@@ -747,6 +746,7 @@ blocks:
     affinity: ''
     alias: ''
     comment: ''
+    frame_type: '"tc"'
     maxoutbuf: '0'
     minoutbuf: '0'
     mode: '2'
@@ -757,6 +757,40 @@ blocks:
     bus_structure: null
     coordinate:
     - 1672
+    - 1212.0
+    rotation: 0
+    state: enabled
+- name: soarr_ccsds_reader_0
+  id: soarr_ccsds_reader
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    maxoutbuf: '0'
+    minoutbuf: '0'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 1904
+    - 1212.0
+    rotation: 0
+    state: enabled
+- name: soarr_encapsulation_parser_0
+  id: soarr_encapsulation_parser
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    maxoutbuf: '0'
+    minoutbuf: '0'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 2136
     - 1212.0
     rotation: 0
     state: enabled
@@ -806,10 +840,6 @@ connections:
   - '0'
   - digital_symbol_sync_xx_1
   - '0'
-- - soarr_sdls_process_0
-  - out
-  - blocks_message_debug_0_0
-  - print
 - - iio_pluto_source_0
   - '0'
   - fir_filter_xxx_0
@@ -829,6 +859,18 @@ connections:
 - - soarr_key_database_1
   - out
   - soarr_sdls_process_0
+  - in
+- - soarr_encapsulation_parser_0
+  - out
+  - blocks_message_debug_0_0
+  - print
+- - soarr_sdls_process_0
+  - out
+  - soarr_ccsds_reader_0
+  - ccsds
+- - soarr_ccsds_reader_0
+  - debug
+  - soarr_encapsulation_parser_0
   - in
 
 metadata:

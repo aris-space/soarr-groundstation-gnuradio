@@ -16,8 +16,9 @@ and Utilities.
 - **CCSDS layering end to end** — encapsulation packet (CCSDS 133.1-B),
   TC transfer frame (CCSDS 232.0-B), pseudo-randomization, BCH (63,56)
   coding and CLTU framing (CCSDS 231.0-B).
-- **SDLS security** (CCSDS 355.0-B-1) — AES-256-CTR encryption,
-  AES-CMAC authentication, and the SDLS security header (SPI + IV).
+- **SDLS security** (CCSDS 355.0-B-2) — AES-256-CTR encryption of the
+  frame's data, AES-CMAC authentication of the whole frame, and the SDLS
+  security header (SPI + counter), on TC and TM frames.
 - **BPSK modulator with both CCSDS PLOPs** — PLOP-1 bursts (transmitter
   off between CLTUs) or PLOP-2 continuous carrier, switchable while the
   flowgraph runs.
@@ -38,9 +39,9 @@ and Utilities.
 ```mermaid
 flowchart LR
     db["db_client"] -. keys / counters .- inj["inject_db"]
-    inj --> enc["encapsulation_header"] --> crypt["sdls_encryption"]
-    crypt --> auth["sdls_authentication"] --> sh["sdls_header"]
-    sh --> tc["tc_primary_header"] --> crc["crc_append (GNU Radio)"]
+    inj --> enc["encapsulation_header"] --> tc["tc_primary_header"]
+    tc --> crypt["sdls_encryption"] --> sh["sdls_header"]
+    sh --> auth["sdls_authentication"] --> crc["crc_append (GNU Radio)"]
     crc --> scr["lfsr_scrambler"] --> bch["bch_encoder"]
     bch --> cltu["cltu_framer"] --> plop["plop_modulator (PLOP-1 / PLOP-2)"] --> sdr["SDR"]
 ```
@@ -50,10 +51,10 @@ flowchart LR
 ```mermaid
 flowchart LR
     de["cltu_deframer"] --> rcv["ccsds_receiver"] --> crc["crc_check (GNU Radio)"]
-    crc --> rd["ccsds_reader"] --> inj["inject_db"]
+    crc --> sp["sdls_header_parser"] --> inj["inject_db"]
     db["db_client"] -. keys / counters .- inj
     inj --> ver["sdls_authentication_verify"] --> dec["sdls_decryption"]
-    dec --> par["encapsulation_parser"]
+    dec --> rd["ccsds_reader"] --> par["encapsulation_parser"]
 ```
 
 The TX chain ends at `plop_modulator`, which BPSK-modulates the CLTUs for
@@ -89,11 +90,11 @@ description.
 | `key_database` | Key Database | Common / Key Database | Key Injector and Key Store in one block, the query loop inside |
 | `db_client` | Key Store | Common / Key Database | Serves keys, SPIs, and counters by SCID + SPI from an in-memory entry or a YAML file |
 | `encapsulation_header` | Encapsulation Header Adder | Common / Encapsulation | Prepends the CCSDS encapsulation packet header |
-| `sdls_encryption` | SDLS Encryption | Common / SDLS | Encrypts the payload with AES-256-CTR |
-| `sdls_authentication` | SDLS MAC Adder | Common / SDLS | Appends an AES-CMAC authentication tag |
-| `sdls_header` | SDLS Header Adder | Common / SDLS | Prepends the SDLS security header (SPI + IV) |
-| `sdls_apply` | SDLS Apply | Common / SDLS | SDLS ApplySecurity in one block: encryption, MAC, security header, by SDLS mode |
-| `tc_frame_encoder` | TC Frame Encoder | TC | Data field to CLTU in one block: primary header, FECF, randomizer, BCH, CLTU sequences |
+| `sdls_encryption` | SDLS Encryption | Common / SDLS | Encrypts a transfer frame's data field with AES-256-CTR |
+| `sdls_authentication` | SDLS MAC Adder | Common / SDLS | Appends an AES-CMAC over the whole transfer frame |
+| `sdls_header` | SDLS Header Adder | Common / SDLS | Inserts the SDLS security header (SPI + counter) between a frame's headers and its data |
+| `sdls_apply` | SDLS Apply | Common / SDLS | SDLS ApplySecurity on a TC or TM frame in one block: encryption, security header, MAC, by SDLS mode |
+| `tc_frame_encoder` | TC Frame Encoder | TC | Data field to CLTU in one block: primary header, SDLS, FECF, randomizer, BCH, CLTU sequences |
 | `tc_primary_header` | TC Primary Header Adder | TC / Frame | Builds the 5-byte TC transfer frame primary header |
 | `lfsr_scrambler` | TC Scrambler | TC / Randomizer | Applies the CCSDS TC pseudo-randomizer |
 | `bch_encoder` | TC BCH Encoder | TC / BCH | Splits the frame into BCH (63,56) codewords |
@@ -101,13 +102,13 @@ description.
 | `plop_modulator` | TC PLOP Modulator | TC / PLOP | BPSK-modulates CLTUs for the SDR, PLOP-1 bursts or PLOP-2 continuous carrier, switchable at runtime |
 | `cltu_burst_builder` | Burst Builder | Common / Burst | Wraps each CLTU (TC, PLOP-1) or CADU (TM) in acquisition sequence + idle tail as one transmission burst; joins the CADUs of one packet into one burst |
 | `acquisition_idle_sequencer` | TC Acquisition and Idle Sequencer | TC / PLOP | Adds acquisition/idle sequences and outputs a continuous byte stream (PLOP-2) |
-| `tc_frame_decoder` | TC Frame Decoder | TC | Received bits to parsed frames in one block: correlator, CLTU deframer, frame receiver, FECF check, frame parser |
+| `tc_frame_decoder` | TC Frame Decoder | TC | Received bits to frames in one block: correlator, CLTU deframer, frame receiver, FECF check, SDLS header parser |
 | `cltu_deframer` | TC CLTU Deframer | TC / CLTU | Finds CLTUs in the received stream |
 | `ccsds_receiver` | TC Frame Receiver | TC / Frame | BCH-corrects, de-randomizes, and reassembles TC transfer frames |
-| `ccsds_reader` | TC Frame Parser | TC / Frame | Parses a reassembled frame into its header fields and payload |
-| `sdls_header_parser` | SDLS Header Parser | Common / SDLS | Reads and strips the SDLS security header (SPI + IV) into the metadata, for chains without `ccsds_reader` such as TM |
-| `sdls_authentication_verify` | SDLS MAC Verifier | Common / SDLS | Verifies and strips the AES-CMAC tag |
-| `sdls_decryption` | SDLS Decryption | Common / SDLS | Decrypts the payload with AES-256-CTR |
+| `ccsds_reader` | TC Frame Parser | TC / Frame | Splits a TC frame into its header fields and data field |
+| `sdls_header_parser` | SDLS Header Parser | Common / SDLS | Reads a frame's SCID, VCID and SDLS security header into the metadata, for the RX key lookup |
+| `sdls_authentication_verify` | SDLS MAC Verifier | Common / SDLS | Verifies and removes a frame's AES-CMAC |
+| `sdls_decryption` | SDLS Decryption | Common / SDLS | Decrypts a frame's data field with AES-256-CTR and removes the security header |
 | `sdls_process` | SDLS Process | Common / SDLS | SDLS ProcessSecurity in one block: MAC verification, decryption, by SDLS mode |
 | `encapsulation_parser` | Encapsulation Parser | Common / Encapsulation | Strips the encapsulation packet header after decryption, header fields into the metadata |
 | `bch_decoder` | TC BCH Decoder | TC / BCH | Standalone BCH (63,56) decoder (corrects 1 bit error, drops codewords with more) |

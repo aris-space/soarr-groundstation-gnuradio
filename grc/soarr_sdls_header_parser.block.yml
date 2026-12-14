@@ -4,7 +4,15 @@ category: '[Soarr]/Common/SDLS'
 
 templates:
   imports: from gnuradio import soarr
-  make: soarr.sdls_header_parser()
+  make: soarr.sdls_header_parser(${frame_type})
+
+parameters:
+- id: frame_type
+  label: Frame Type
+  dtype: enum
+  options: ['"tc"', '"tm"']
+  option_labels: [TC, TM]
+  default: '"tc"'
 
 inputs:
 - label: in
@@ -17,15 +25,14 @@ outputs:
   optional: 0
 
 documentation: |-
-  Reads and strips the CCSDS 355.0-B-1 SDLS security header at the start of the payload: SPI (2 bytes) + IV (the 4-byte sdls_counter), as SDLS Header Adder builds it. The fields go into the metadata under sdls.security_header (spi, security_param_index, sdls_counter, initialization_vector), where Key Database (RX) and SDLS Process look for them.
+  Reads a transfer frame's SCID, VCID and CCSDS 355.0-B-2 SDLS security header (SPI, 2 bytes, and IV, the 4-byte sdls_counter) into the metadata: scid, vcid and sdls.security_header (spi, security_param_index, sdls_counter, initialization_vector), where Key Database (RX) and SDLS Process look for them. The frame passes through unchanged, since its MAC covers these bytes.
 
-  On TC, CCSDS Reader parses the security header itself; this block is for chains without it, such as TM:
-  TX: Key Database (TX) -> SDLS Apply -> Encapsulation Header Adder -> TM Frame Encoder
-  RX: TM Frame Decoder -> Encapsulation Parser -> SDLS Header Parser -> Key Database (RX) -> SDLS Process
-  The encapsulation header after SDLS Apply gives the TM frame layer the length of the protected data.
+  TC Frame Decoder contains this block. On TM:
+  TX: TM Frame Encoder -> Key Database (TX) -> SDLS Apply -> CRC Append
+  RX: CRC Check -> SDLS Header Parser -> Key Database (RX) -> SDLS Process -> TM Frame Decoder
 
   Ports:
-  - in: security header + (encrypted) data [+ MAC].
-  - out: (encrypted) data [+ MAC], the header's fields in the metadata. The MAC stays in the payload; SDLS Process takes it from the last 16 bytes.
+  - in: received transfer frame, FECF checked and removed.
+  - out: the same frame, the fields in the metadata.
 
 file_format: 1

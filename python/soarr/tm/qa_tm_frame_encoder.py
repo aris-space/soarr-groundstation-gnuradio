@@ -302,5 +302,18 @@ class qa_tm_frame_encoder(gr_unittest.TestCase):
         self.assertEqual(_header(self._payload(frame))["mc_count"], 0)  # dropped PDUs used no counts
 
 
+    # Room for the security header (6), the MAC (16, not in mode 1) and the
+    # FECF (2): SDLS Apply and CRC Append add them after this block.
+    def test_015_sdls_mode_leaves_room(self):
+        for mode, fecf, added in ((1, False, 6), (2, False, 22), (3, False, 22), (3, True, 24)):
+            block = tm_frame_encoder(frame_length=223, fecf=fecf, sdls_mode=mode)
+            frames = self._run(block, self._pdu(_packet(300)))
+            self.assertEqual([len(self._payload(frame)) for frame in frames], [223 - added] * 2, f"mode {mode}")
+
+        for kwargs in ({"sdls_mode": 4}, {"sdls_mode": -1}, {"sdls_mode": 3, "ocf": True}, {"sdls_mode": 3, "frame_length": 28}):
+            with self.assertRaises(ValueError, msg=str(kwargs)):
+                tm_frame_encoder(**kwargs)
+
+
 if __name__ == '__main__':
     gr_unittest.run(qa_tm_frame_encoder)

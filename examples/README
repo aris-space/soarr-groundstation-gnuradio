@@ -32,8 +32,8 @@ uses the PlutoSDR's slow-attack AGC. Any other SDR works too: swap the
 PlutoSDR Sink/Source for its blocks at the same sample rate.
 
 The flowgraphs are built from the hierarchical blocks: Key Database,
-SDLS Apply and TC Frame Encoder on TX; TC Frame Decoder, Key Database and
-SDLS Process on RX. Each hides a fixed chain of the individual blocks,
+and TC Frame Encoder on TX; TC Frame Decoder, Key Database and SDLS Process
+on RX. Each hides a fixed chain of the individual blocks,
 which stay in the block tree for debugging (see docs/architecture.md).
 
 The PlutoSDR transmitters and tc_loopback_plop_sim.grc end in TC PLOP Modulator,

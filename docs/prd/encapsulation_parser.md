@@ -54,7 +54,7 @@ packets before it have already been published.
 [coding-standards.md](../coding-standards.md),
 [ADR-0003](../adr/0003-message-handler-error-policy.md)):
 `parse_packets`'s full body is wrapped in catch-log-drop, all logged at
-`error` — this block sits after `ccsds_reader`'s structural checks, not
+`error` — this block sits after the frame parser's structural checks, not
 on raw RF data. `PMT_NIL` metadata is accepted (PMT treats it as an
 empty dict).
 

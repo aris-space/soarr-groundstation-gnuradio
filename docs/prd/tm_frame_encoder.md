@@ -14,6 +14,8 @@ Field (FECF). GRC label **TM Frame Encoder**, category
 ```
 TX: encapsulation_header → tm_frame_encoder → satellites.encode_rs (gr-satellites)
     → tm_randomizer → tm_cadu_framer → cltu_burst_builder (Burst Builder) → (modulator)
+with SDLS, between tm_frame_encoder and satellites.encode_rs:
+    → key_database (role "tx") → sdls_apply (frame_type "tm") → digital.crc_append →
 ```
 
 Each input PDU is one burst. Its frames carry the metadata key
@@ -27,7 +29,7 @@ burst.
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
 | `in` | input | PDU: `(metadata_dict . u8vector)`, one encapsulation packet or Space Packet, exactly as long as its length field. Optional metadata: `scid`, `vcid`, `ocf` (integer; `ocf` above `0x7FFFFFFF` as `uint64`, since a PMT long is 32 bits on Windows), `secondary_header` (u8vector of the configured length) replace the block's values for this PDU. | `pmt.cons({vcid: 2}, u8vector(500 bytes))` |
-| `out` | output | One PDU per frame, `frame_length` bytes, in order; the input metadata plus `burst_more` (bool). | `pmt.cons({vcid: 2, burst_more: #t}, u8vector(223 bytes))` |
+| `out` | output | One PDU per frame, `frame_length` bytes (with `sdls_mode` less what is added later), in order; the input metadata plus `burst_more` (bool). | `pmt.cons({vcid: 2, burst_more: #t}, u8vector(223 bytes))` |
 
 ## Parameters
 
@@ -40,7 +42,8 @@ burst.
 | `secondary_header_data` | str | `"00"` | Its data field in hexadecimal, 1–63 bytes, used when the metadata carries none; only with `secondary_header`. Otherwise `ValueError`. GRC shows it only while the secondary header is enabled. |
 | `ocf` | bool | `False` | Adds a 4-byte Operational Control Field (4.1.5) and sets its flag. |
 | `ocf_value` | int | `0` | Its content (e.g. a CLCW), 0–`0xFFFFFFFF`, used when the metadata carries none; only with `ocf`. Otherwise `ValueError`. GRC shows it only while the OCF is enabled. |
-| `fecf` | bool | `False` | Adds the 2-byte FECF (4.1.6): CRC-16/CCITT-FALSE over the whole frame before it, the same CRC as the TC FECF (`fecf.fecf_crc`). Usually off with Reed-Solomon. |
+| `fecf` | bool | `False` | Adds the 2-byte FECF (4.1.6): CRC-16/CCITT-FALSE over the whole frame before it, the same CRC as the TC FECF (`fecf.fecf_crc`). With `sdls_mode` the block only leaves room for it: `digital.crc_append` adds it after SDLS. |
+| `sdls_mode` | int | `0` | `0` = no SDLS. `1`, `2`, `3`: leave room for what [sdls_apply](sdls_apply.md) adds in that mode (6 or 22 bytes), so the secured frame has `frame_length` bytes. Outside `0`–`3`, or together with `ocf`, raises `ValueError`. |
 
 ## Behavior / edge cases / current error handling
 
@@ -114,8 +117,8 @@ the one-byte Encapsulation Idle Packet.
 
 ## Test coverage
 
-- `python/soarr/tm/qa_tm_frame_encoder.py` — 14 test methods
-  (`test_001`–`test_014`): the primary header fields decoded bit by bit
+- `python/soarr/tm/qa_tm_frame_encoder.py` — 15 test methods
+  (`test_001`–`test_015`): the primary header fields decoded bit by bit
   (`test_001`), a short packet in one idle-filled frame (`test_002`),
   splitting with the First Header Pointer and `burst_more` per frame
   (`test_003`), an exact fit without fill (`test_004`), the frame counts
@@ -132,4 +135,5 @@ the one-byte Encapsulation Idle Packet.
   without gr-satellites), and only one encapsulation packet or Space
   Packet as long as its length field accepted, every other payload —
   idle packets and a length of length `00` with data included — dropped
-  without using counts (`test_014`).
+  without using counts (`test_014`), and the room left for SDLS and FECF in
+  every mode (`test_015`).

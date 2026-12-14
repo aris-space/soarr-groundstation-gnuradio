@@ -4,12 +4,15 @@ category: '[Soarr]/Common/SDLS'
 
 templates:
   imports: from gnuradio import soarr
-  make: soarr.sdls_header()
+  make: soarr.sdls_header(${frame_type})
 
-#  iv_length_bytes keeps its default, sdls_constants.SDLS_COUNTER_BYTES -
-#  the counter width the SDLS crypto blocks use - and is not GRC-exposed,
-#  since any other value raises ValueError at construction (same pattern
-#  as bch_decoder's fixed mode parameter).
+parameters:
+- id: frame_type
+  label: Frame Type
+  dtype: enum
+  options: ['"tc"', '"tm"']
+  option_labels: [TC, TM]
+  default: '"tc"'
 
 inputs:
 - label: in
@@ -22,10 +25,10 @@ outputs:
   optional: 0
 
 documentation: |-
-  Prepends the CCSDS 355.0-B-1 SDLS security header: SPI (2 bytes) + IV (the 4-byte sdls_counter).
+  Inserts the CCSDS 355.0-B-2 SDLS security header between a transfer frame's headers and its data field: SPI (2 bytes) + IV (the 4-byte sdls_counter). Raises a TC frame's length field.
 
   Ports:
-  - in: authenticated payload with spi and sdls_counter in the metadata, from sdls_authentication.
-  - out: header + payload, for tc_primary_header. spi and sdls_counter are removed from the metadata.
+  - in: transfer frame without FECF, with spi and sdls_counter in the metadata, from SDLS Encryption.
+  - out: the frame with its security header, for SDLS MAC Adder.
 
 file_format: 1

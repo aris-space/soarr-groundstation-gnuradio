@@ -254,7 +254,7 @@ blocks:
     bus_source: false
     bus_structure: null
     coordinate:
-    - 2080
+    - 2328
     - 1328.0
     rotation: 0
     state: enabled
@@ -914,8 +914,8 @@ blocks:
     maxoutbuf: '0'
     minoutbuf: '0'
     role: '"tx"'
-    scid: 'SCID'
-    spi: 'SPI'
+    scid: SCID
+    spi: SPI
     vcid: '18'
     yaml_path: ''
   states:
@@ -927,25 +927,6 @@ blocks:
     - 144.0
     rotation: 0
     state: enabled
-- name: soarr_sdls_apply_0
-  id: soarr_sdls_apply
-  parameters:
-    affinity: ''
-    alias: ''
-    comment: ''
-    maxoutbuf: '0'
-    minoutbuf: '0'
-    mode: '2'
-    nonce_hex: '0000000000000000'
-  states:
-    bus_sink: false
-    bus_source: false
-    bus_structure: null
-    coordinate:
-    - 264
-    - 324.0
-    rotation: 0
-    state: enabled
 - name: soarr_tc_frame_encoder_0
   id: soarr_tc_frame_encoder
   parameters:
@@ -954,7 +935,9 @@ blocks:
     comment: ''
     maxoutbuf: '0'
     minoutbuf: '0'
+    nonce_hex: '0000000000000000'
     scid: '0'
+    sdls_mode: '2'
     vcid: '0'
   states:
     bus_sink: false
@@ -971,12 +954,11 @@ blocks:
     affinity: ''
     alias: ''
     comment: ''
-    encapsulation_used: 'True'
     maxoutbuf: '0'
     minoutbuf: '0'
     scid: '0'
     scid_filter_enable: 'False'
-    sdls_mode: '2'
+    sdls: 'True'
     threshold: '1'
     vcid: '0'
     vcid_filter_enable: 'False'
@@ -1000,8 +982,8 @@ blocks:
     maxoutbuf: '0'
     minoutbuf: '0'
     role: '"rx"'
-    scid: 'SCID'
-    spi: 'SPI'
+    scid: SCID
+    spi: SPI
     vcid: '18'
     yaml_path: ''
   states:
@@ -1019,6 +1001,7 @@ blocks:
     affinity: ''
     alias: ''
     comment: ''
+    frame_type: '"tc"'
     maxoutbuf: '0'
     minoutbuf: '0'
     mode: '2'
@@ -1029,6 +1012,40 @@ blocks:
     bus_structure: null
     coordinate:
     - 1632
+    - 1348.0
+    rotation: 0
+    state: enabled
+- name: soarr_ccsds_reader_0
+  id: soarr_ccsds_reader
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    maxoutbuf: '0'
+    minoutbuf: '0'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 1864
+    - 1348.0
+    rotation: 0
+    state: enabled
+- name: soarr_encapsulation_parser_0
+  id: soarr_encapsulation_parser
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    maxoutbuf: '0'
+    minoutbuf: '0'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 2096
     - 1348.0
     rotation: 0
     state: enabled
@@ -1086,10 +1103,6 @@ connections:
   - out
   - soarr_encapsulation_header_0
   - in
-- - soarr_sdls_process_0
-  - out
-  - blocks_message_debug_0_0
-  - print
 - - iio_pluto_source_0
   - '0'
   - fir_filter_xxx_0
@@ -1120,10 +1133,6 @@ connections:
   - '0'
 - - soarr_encapsulation_header_0
   - out
-  - soarr_sdls_apply_0
-  - in
-- - soarr_sdls_apply_0
-  - out
   - soarr_tc_frame_encoder_0
   - in
 - - soarr_tc_frame_decoder_0
@@ -1133,6 +1142,18 @@ connections:
 - - soarr_key_database_1
   - out
   - soarr_sdls_process_0
+  - in
+- - soarr_encapsulation_parser_0
+  - out
+  - blocks_message_debug_0_0
+  - print
+- - soarr_sdls_process_0
+  - out
+  - soarr_ccsds_reader_0
+  - ccsds
+- - soarr_ccsds_reader_0
+  - debug
+  - soarr_encapsulation_parser_0
   - in
 
 metadata:

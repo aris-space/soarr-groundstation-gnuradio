@@ -2,88 +2,51 @@
 
 ## Purpose
 
-Builds and prepends the CCSDS 355.0-B-1 SDLS Security Header
-(`spi (2 bytes) || sdls_counter (4 bytes)`) to a PDU's payload. The last
-of the three SDLS-layer steps on TX, after encryption and
-authentication — see [architecture.md](../architecture.md).
+Inserts the SDLS Security Header, SPI (2 bytes) and SDLS counter (4 bytes),
+between a transfer frame's headers and its data field, the second step of
+[sdls_apply](sdls_apply.md). GRC label **SDLS Header Adder**.
 
 ## Pipeline position
 
-TX chain, between `sdls_authentication` and `tc_primary_header`:
-
 ```
-sdls_authentication.out → sdls_header.in
-sdls_header.out → tc_primary_header.in
+sdls_encryption.out → sdls_header.in
+sdls_header.out → sdls_authentication.in
 ```
-
-`spi` originates from the TX payload source (`data_creator` in the
-examples), which places it under `sdls.security_header.spi`, never
-top-level (see Known Issues); `inject_db` uses it to look up
-`crypt_key`/`auth_key` in `db_client` and keeps it as is. `sdls_counter` passes through from `db_client` all
-the way from `sdls_encryption` and `sdls_authentication`, both of which
-consume it but never remove it.
 
 ## Message ports
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `in` | input | PDU: `(metadata_dict . payload_u8vector)`. Metadata must include `spi` and `sdls_counter` (each a symbol hex string, u8vector, or non-negative integer — see Behavior), checked at the top level first, falling back to `sdls.security_header.<key>` only if the top-level key is absent. | `pmt.cons({spi: "1234", sdls_counter: "AABBCCDD"}, u8vector(payload))` |
-| `out` | output | PDU: `(metadata_dict . header‖payload_u8vector)`. `spi` and `sdls_counter` are removed from the metadata; everything else passes through unchanged. | `pmt.cons({}, u8vector([0x12, 0x34, 0xAA, 0xBB, 0xCC, 0xDD, ...payload]))` |
+| `in` | input | PDU: `(metadata_dict . u8vector)`, a transfer frame without FECF; metadata with `spi` (0–65535) and `sdls_counter` (0 to 2³²−1), integers at the top level or under `sdls.security_header`, where `inject_db` puts them. | `pmt.cons({spi: 1, sdls_counter: 7}, u8vector(header ‖ data))` |
+| `out` | output | The frame with its security header; the metadata is unchanged. | `pmt.cons({spi: 1, sdls_counter: 7}, u8vector(header ‖ 00 01 00 00 00 07 ‖ data))` |
 
 ## Parameters
 
 | Name | Type | Default | Notes |
 |---|---|---|---|
-| `iv_length_bytes` | int | `4` | Fixed byte width `sdls_counter` is padded/validated to. Must be `4` (`sdls_constants.SDLS_COUNTER_BYTES`) — the same constant sets the AES counter block width in `sdls_encryption`/`sdls_decryption` and `sdls_authentication`/`sdls_authentication_verify`, so any other value would desync the wire-transmitted field width from what TX/RX actually use cryptographically. Validated in `__init__` (raises `ValueError` if not `4`); not GRC-exposed (the `make` template leaves it at its default, matching `bch_decoder`'s fixed `mode` parameter). |
+| `frame_type` | str | `"tc"` | `"tc"` or `"tm"`: where the frame's own headers end (see [sdls_apply.md](sdls_apply.md)). Anything else raises `ValueError`. |
 
 ## Behavior / edge cases / current error handling
 
-**`spi`/`sdls_counter` lookup** — each checked at `dict_msg[key]` first
-(via `pmt.dict_has_key`, already correct — this block never had the
-`PMT_NIL`-comparison ambiguity found in `sdls_encryption`/
-`sdls_authentication`), falling back to the nested
-`dict_msg["sdls"]["security_header"][key]` path only if the top-level key
-is genuinely absent.
+A TC frame's length field is raised by the 6 bytes; a frame that would
+exceed 1024 bytes is dropped. Both fields are big-endian.
 
-**Value parsing** — `_extract_dictionary_key` accepts three forms, more
-than `sdls_encryption`/`sdls_authentication`'s key lookups:
-- a PMT symbol holding a hex string,
-- a u8vector, or
-- a non-negative integer PMT (converted to `fixed_length_bytes` bytes,
-  big-endian) — rejected if `fixed_length_bytes` isn't a positive number.
+The counter sits in the Initialization Vector field. With authentication
+only, the standard calls the same 4 bytes the Sequence Number field, since
+CMAC has no initialization vector; the bytes on air are the same.
 
-A value shorter than `fixed_length_bytes` is zero-padded (logged at
-`info`); longer is rejected (logged at `error`, no publish) — `spi` is
-always validated against a fixed 2 bytes; `sdls_counter` against
-`iv_length_bytes`.
-
-**Header**: `spi (2 bytes, big-endian) ‖ sdls_counter (iv_length_bytes)`,
-built once per instance (the schema only depends on `iv_length_bytes`,
-constant for the block's lifetime) and reused for every message. Both
-keys are deleted from the outgoing metadata after use.
-
-**Error handling** (compliant with
-[coding-standards.md](../coding-standards.md),
-[ADR-0003](../adr/0003-message-handler-error-policy.md)): every rejection
-logs at `error` (this TX-side block isn't in the raw-RF `warn` list). A
-single catch-log-drop wraps the full body past input-shape validation,
-including header packing and the publish call. `_extract_dictionary_key`
-signals every failure the same way (log + return `None`), including the
-"value too long" case.
-
-**Docstrings** (compliant with
-[ADR-0004](../adr/0004-docstring-and-pmt-shape-convention.md)): full
-`Args`/`Raises` for `__init__`, `Args`/`Returns` for
-`_extract_dictionary_key`, `Args`/`Publishes`/`Drops when` for
-`add_header`.
+**Error handling** ([ADR-0003](../adr/0003-message-handler-error-policy.md)):
+the handler's whole body is wrapped in catch-log-drop. Everything that
+can be wrong with a message — its shape, the frame, the metadata — raises
+inside it and is logged with the reason, at `error` (a TX block, not exposed to
+raw RF data); a key never appears in
+the log.
 
 ## CCSDS reference
 
-CCSDS 355.0-B-1 (Space Data Link Security Protocol) — this block builds
-the Security Header half (SPI + IV) of SDLS's protection fields; the
-Security Trailer (MAC) was already appended upstream by
-`sdls_authentication`. `sdls_counter` is exactly the wire-transmitted IV
-value.
+CCSDS 355.0-B-2: 4.1.1 (security header); the note in 4.1.1.4.2 allows a
+counter-mode initialization vector to serve as the sequence number. SPI 0
+and 65535 are reserved by CCSDS; this block doesn't refuse them.
 
 ## Known issues / TODOs
 
@@ -91,25 +54,8 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/common/qa_sdls_header.py` — 13 test methods (`test_instance` +
-  `test_001`–`test_012`): header prepended correctly while preserving
-  unrelated metadata and removing `spi`/`sdls_counter`, short fields
-  zero-padded, an over-length `spi` and an over-length `sdls_counter`
-  each rejected with no publish, a missing `spi`, a non-u8vector payload,
-  an invalid hex symbol, and a non-pair message all rejected, both the
-  u8vector and integer forms of `spi`/`sdls_counter` producing correct
-  output, any `iv_length_bytes` value other than `2` rejected at
-  construction time, and a mock-forced internal build failure proven to
-  be caught and dropped rather than raised through the real handler.
-- `python/soarr/tests/qa_tx_chain.py::test_005_sdls_header_real_handler` —
-  same pattern as the other TX blocks' "real handler" tests: builds a
-  **fresh, standalone** instance and calls `add_header` directly, proving
-  real header-building logic and metadata handling but not the
-  `msg_connect` wiring (covered separately by
-  `test_002_end_to_end_message_routing`, with this block's handler
-  shimmed out).
-- `python/soarr/tests/qa_tx_chain.py::test_013_real_chain_reads_nested_metadata`
-  — runs one `data_creator` PDU through the real, wired `inject_db`/
-  `db_client` and SDLS/TC handlers, so this block receives metadata in
-  the nested shape the pipeline actually produces, and checks that its
-  nested `spi` and `sdls_counter` reach the wire correctly.
+`python/soarr/common/qa_sdls_blocks.py` covers the six single SDLS blocks
+together, for TC and TM frames, against frames it builds by hand:
+this block's output (`test_001`), fields read from the nested metadata
+(`test_004`), a TC frame too long with SDLS (`test_005`), and malformed
+input (`test_011`, `test_013`–`test_015`).

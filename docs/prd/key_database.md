@@ -17,7 +17,7 @@ One instance per chain, in place of the `inject_db` + `db_client` pair:
 ```
 TX: data_creator.out → key_database (role "tx").in
     key_database.out → encapsulation_header.in
-RX: ccsds_reader.debug → key_database (role "rx").in
+RX: sdls_header_parser.out (in tc_frame_decoder on TC) → key_database (role "rx").in
     key_database.out → sdls_process.in
 ```
 
@@ -56,7 +56,7 @@ and `store`.
 
 ## CCSDS reference
 
-None directly — key and counter management supporting CCSDS 355.0-B-1
+None directly — key and counter management supporting CCSDS 355.0-B-2
 SDLS (the SPI selects the security association, the counter is the
 transmitted IV).
 

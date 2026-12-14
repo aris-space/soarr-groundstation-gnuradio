@@ -374,8 +374,8 @@ blocks:
     maxoutbuf: '0'
     minoutbuf: '0'
     role: '"tx"'
-    scid: 'SCID'
-    spi: 'SPI'
+    scid: SCID
+    spi: SPI
     vcid: '18'
     yaml_path: ''
   states:
@@ -387,25 +387,6 @@ blocks:
     - 408.0
     rotation: 0
     state: enabled
-- name: soarr_sdls_apply_0
-  id: soarr_sdls_apply
-  parameters:
-    affinity: ''
-    alias: ''
-    comment: ''
-    maxoutbuf: '0'
-    minoutbuf: '0'
-    mode: '2'
-    nonce_hex: '0000000000000000'
-  states:
-    bus_sink: false
-    bus_source: false
-    bus_structure: null
-    coordinate:
-    - 592
-    - 724.0
-    rotation: 0
-    state: enabled
 - name: soarr_tc_frame_encoder_0
   id: soarr_tc_frame_encoder
   parameters:
@@ -414,7 +395,9 @@ blocks:
     comment: ''
     maxoutbuf: '0'
     minoutbuf: '0'
+    nonce_hex: '0000000000000000'
     scid: '0'
+    sdls_mode: '2'
     vcid: '0'
   states:
     bus_sink: false
@@ -452,10 +435,6 @@ connections:
   - iio_pluto_sink_0
   - '0'
 - - soarr_encapsulation_header_0
-  - out
-  - soarr_sdls_apply_0
-  - in
-- - soarr_sdls_apply_0
   - out
   - soarr_tc_frame_encoder_0
   - in

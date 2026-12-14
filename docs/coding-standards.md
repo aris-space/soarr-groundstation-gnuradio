@@ -35,6 +35,8 @@ the one its `category:` names. A helper module without a block goes with
 the blocks that use it, in `common/` if both TC and TM do. `tc/` and `tm/`
 import from `common/`, never from each other. A `qa_*.py` sits next to
 the module it tests; a test of a chain across folders goes in `tests/`.
+Blocks that only make sense as a fixed sequence may share one test file, as
+the single SDLS blocks do (`qa_sdls_blocks.py`).
 A new block is added to the folder's `gr_python_install` list in
 `python/soarr/CMakeLists.txt`, and to `python/soarr/__init__.py`, so it is
 importable as `gnuradio.soarr.<block>`. See
@@ -86,13 +88,12 @@ async message-handler thread this rule targets.
 
 - `warn` — blocks before any structural/integrity check has passed,
   directly exposed to raw, potentially noisy RF data: `cltu_deframer`,
-  `bch_decoder`, `lfsr_descrambler`, `ccsds_receiver`, `ccsds_reader`,
+  `bch_decoder`, `lfsr_descrambler`, `ccsds_receiver`,
   `tm_randomizer` (which on RX sees data straight after the ASM), and
   `tm_frame_decoder` (right after the channel decoder, where lost frames
   and broken packets come from the link).
-- `error` — everything else. Once a frame has cleared `ccsds_reader`
-  (structurally valid, successfully parsed), malformed input downstream
-  is no longer plausibly channel noise.
+- `error` — everything else. Once a frame has passed its FECF check, malformed
+  input downstream is no longer plausibly channel noise.
 
 No dedicated error-signaling output port — `system_tester` provides
 independent, out-of-band end-to-end error accounting by comparing

@@ -6,314 +6,75 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
+from Crypto.Cipher import AES
+from Crypto.Hash import CMAC
 from gnuradio import gr
 import pmt
 
-from Crypto.Hash import CMAC
-from Crypto.Cipher import AES
+from . import sdls_frame
 
-from . import encapsulation_packet
-from .sdls_constants import NONCE_LEN, SDLS_COUNTER_MAX as COUNTER_MAX, SDLS_COUNTER_MIN as COUNTER_MIN, initial_counter_block
-
-
-TAG_LEN = 16
 
 class sdls_authentication_verify(gr.basic_block):
     """
-    Verify and strip the CMAC authentication tag sdls_authentication
-    appended on TX (CCSDS 355.0-B-1 SDLS).
-
-    Reads the key (`auth_key`) and per-message counter (`sdls_counter`)
-    from the input PDU's metadata dict, recomputes the AES-CMAC tag over
-    (AES counter block || payload), and only republishes the payload if it
-    matches the tag supplied with the message. Removes `auth_key` from
-    the outgoing metadata.
+    Verify and remove the MAC sdls_authentication appended, the first step
+    of SDLS ProcessSecurity (CCSDS 355.0-B-2). A frame whose MAC is wrong is
+    dropped: its data, headers, SPI or counter were changed, or the key is
+    another one.
     """
-    def __init__(self, authentication_state:bool=True, nonce: bytes = b"\x00" * NONCE_LEN):
+
+    def __init__(self, authentication_state: bool = True, frame_type: str = sdls_frame.TC):
         """
         Args:
-            authentication_state (bool): if False, verify_message becomes
-                a passthrough after its shape checks - no key/counter
-                extraction, no tag verification; only `auth_key` is
-                removed from the metadata.
-            nonce (bytes): fixed 8-byte value combined with the
-                per-message sdls_counter into the 16-byte block used to
-                recompute the CMAC tag. Must match sdls_authentication's
-                own nonce out-of-band, or every tag fails to verify.
+            authentication_state (bool): False passes frames through
+                unchanged and unverified; only `auth_key` is removed from
+                the metadata.
+            frame_type (str): "tc" or "tm".
 
         Raises:
-            TypeError: nonce is not bytes-like.
-            ValueError: nonce is not exactly 8 bytes.
+            ValueError: frame_type is neither.
         """
-        gr.basic_block.__init__(self,
-            name="sdls_authentication_verify",
-            in_sig=None,
-            out_sig=None)
+        gr.basic_block.__init__(self, name="SDLS MAC Verifier", in_sig=None, out_sig=None)
 
-        self.authentication_state = authentication_state
-        if not isinstance(nonce, (bytes, bytearray)):
-            raise TypeError("nonce must be bytes-like")
-        if len(nonce) != NONCE_LEN:
-            raise ValueError(f"nonce must be exactly {NONCE_LEN} bytes")
-        self.nonce = bytes(nonce)
+        self.authentication_state = bool(authentication_state)
+        self.frame_type = sdls_frame.check_frame_type(frame_type)
 
-        # Register message ports
         self.message_port_register_in(pmt.intern("in"))
         self.message_port_register_out(pmt.intern("out"))
-
-        # Set the message handler for the input port
         self.set_msg_handler(pmt.intern("in"), self.verify_message)
-
-    def _extract_secret(self, dict_msg) -> bytes | None:
-        """
-        Args:
-            dict_msg (pmt_dict): PDU metadata dict.
-
-        Returns:
-            bytes | None: 32-byte AES-256 key, or None if `auth_key` is
-                absent, malformed, or the wrong length.
-        """
-        if not pmt.dict_has_key(dict_msg, pmt.intern("auth_key")):
-            self.logger.error(f"Received dict message with missing auth_key: {dict_msg}")
-            return None
-
-        key = pmt.dict_ref(dict_msg, pmt.intern("auth_key"), pmt.PMT_NIL)
-
-        if pmt.is_symbol(key):
-            key_str = pmt.symbol_to_string(key).strip()
-            try:
-                secret = bytes.fromhex(key_str)
-            except ValueError:
-                self.logger.error(f"auth_key symbol must be a valid hex string: {key_str}")
-                return None
-        elif pmt.is_u8vector(key):
-            secret = bytes(pmt.u8vector_elements(key))
-        else:
-            self.logger.error(f"Received auth_key of unsupported type (expected symbol hex string or u8vector): {key}")
-            return None
-
-        if len(secret) != 32:
-            self.logger.error(f"auth_key length must be exactly 32 bytes (AES-256): {len(secret)}")
-            return None
-
-        return secret
-
-    def _extract_counter(self, dict_msg) -> int | None:
-        """
-        Args:
-            dict_msg (pmt_dict): PDU metadata dict.
-
-        Returns:
-            int | None: sdls_counter in range 0 to 2^32-1, checked first at
-                dict_msg["sdls_counter"], falling back to
-                dict_msg["sdls"]["security_header"]["sdls_counter"] only
-                if the top-level key is genuinely absent. None if neither
-                is present, the value isn't an integer PMT, or it's out
-                of range.
-        """
-        if pmt.dict_has_key(dict_msg, pmt.intern("sdls_counter")):
-            counter = pmt.dict_ref(dict_msg, pmt.intern("sdls_counter"), pmt.PMT_NIL)
-        else:
-            counter = pmt.PMT_NIL
-            sdls = pmt.dict_ref(dict_msg, pmt.intern("sdls"), pmt.PMT_NIL)
-            if not pmt.eqv(sdls, pmt.PMT_NIL) and pmt.is_dict(sdls):
-                security_header = pmt.dict_ref(sdls, pmt.intern("security_header"), pmt.PMT_NIL)
-                if not pmt.eqv(security_header, pmt.PMT_NIL) and pmt.is_dict(security_header):
-                    counter = pmt.dict_ref(security_header, pmt.intern("sdls_counter"), pmt.PMT_NIL)
-
-        if pmt.eqv(counter, pmt.PMT_NIL):
-            self.logger.error(f"Received dict message with empty sdls_counter: {dict_msg}")
-            return None
-
-        if not (pmt.is_integer(counter) or pmt.is_uint64(counter)):
-            self.logger.error(f"sdls_counter must be an integer PMT value: {counter}")
-            return None
-
-        if pmt.is_uint64(counter):
-            counter = int(pmt.to_uint64(counter))
-        else:
-            counter = int(pmt.to_long(counter))
-
-        if counter < COUNTER_MIN or counter > COUNTER_MAX:
-            self.logger.error(
-                f"sdls_counter exceeds its range ({COUNTER_MIN}..{COUNTER_MAX}); aborting message processing. Value: {counter}"
-            )
-            return None
-
-        return counter
-
-    def _split_payload_tag(self, payload_bytes: bytes) -> tuple[bytes, bytes] | None:
-        if len(payload_bytes) < TAG_LEN:
-            self.logger.error("Payload too short to contain authentication tag.")
-            return None
-
-        return payload_bytes[:-TAG_LEN], payload_bytes[-TAG_LEN:]
-
-    def _pmt_dict_get_int(self, meta, key, default=None):
-        """
-        Args:
-            meta (pmt_dict): PMT dict to read from.
-            key (str): key to look up.
-            default: value to return if meta isn't a dict, the key is
-                absent, or the value can't be converted to int.
-
-        Returns:
-            int: the value at `key` converted to a Python int, or
-                `default`.
-        """
-        if not pmt.is_dict(meta):
-            return default
-        pmt_key = pmt.intern(key)
-        if not pmt.dict_has_key(meta, pmt_key):
-            return default
-        value = pmt.dict_ref(meta, pmt_key, pmt.PMT_NIL)
-        if pmt.eqv(value, pmt.PMT_NIL):
-            return default
-        try:
-            return int(pmt.to_long(value))
-        except Exception:
-            try:
-                return int(pmt.to_uint64(value))
-            except Exception:
-                return default
-
-    def _build_encapsulation_header(self, encap_meta) -> bytes | None:
-        """
-        Args:
-            encap_meta (pmt_dict): the `encapsulation_header` metadata
-                dict ccsds_reader publishes (parsed fields, not the
-                original bytes).
-
-        Returns:
-            bytes | None: the reconstructed raw encapsulation-header
-                bytes (must match ccsds_reader.encapsulation_header()'s
-                own bit-packing), or None if length_of_length or a
-                required field is missing.
-        """
-        if not pmt.is_dict(encap_meta):
-            return None
-
-        length_of_length = self._pmt_dict_get_int(encap_meta, "length_of_length", None)
-        if length_of_length is None:
-            return None
-        fields = {"length_of_length": length_of_length}
-        for key in ("first_octet", "packet_version", "protocol_id", "user_defined_field",
-                    "protocol_id_extension", "ccsds_defined_field", "packet_length"):
-            value = self._pmt_dict_get_int(encap_meta, key, None)
-            if value is not None:
-                fields[key] = value
-        if length_of_length != 0b00 and "packet_length" not in fields:
-            return None
-        return encapsulation_packet.build_header(fields)
-
-    def _verify_tag(self, secret: bytes, counter: int, payload_bytes: bytes, tag: bytes) -> bool:
-        verifier = CMAC.new(secret, ciphermod=AES)
-        verifier.update(initial_counter_block(self.nonce, counter) + payload_bytes)
-        try:
-            verifier.verify(tag)
-        except ValueError:
-            return False
-        return True
 
     def verify_message(self, msg):
         """
         Args:
-            msg (pmt_pair): PDU with metadata dict (must include
-                `auth_key` and `sdls_counter` unless authentication_state
-                is False) and u8vector payload - either
-                `payload || 16-byte tag`, or ciphertext alone with the
-                tag supplied via `dict_msg["sdls"]["security_trailer"]`.
+            msg (pmt_pair): PDU with a received transfer frame, FECF
+                removed, and, if authentication_state is True, `auth_key`
+                in the metadata.
 
         Publishes:
-            "out" (pmt_pair): PDU with `auth_key` removed from metadata
-                and the tag stripped from the payload. If
-                authentication_state is False, republishes the input
-                payload unverified instead (after the same shape checks),
-                still with `auth_key` removed.
+            "out" (pmt_pair): the frame without its MAC, and the metadata
+                without `auth_key`.
 
         Drops when:
-            - msg is not a PDU pair (error - malformed input, this block sits downstream of ccsds_reader)
-            - metadata is not a dict (error - same)
-            - payload is not a u8vector (error - same)
-            - auth_key is absent, malformed, or not 32 bytes (error - same)
-            - sdls_counter is absent, non-integer, or out of range (error - same)
-            - the payload is too short to contain a tag (error - same)
-            - the authentication tag fails to verify (error - same)
-            - tag reconstruction, verification, or publishing fails, in either the verification or the authentication_state=False passthrough path (error - same)
+            - msg is not a PDU with a dict and a u8vector (error - the frame was checked and parsed before, not raw RF noise)
+            - the frame is too short for its headers, the security header and a MAC (error - same)
+            - auth_key is absent or invalid (error - same)
+            - the MAC doesn't match (error - same; the frame passed its FECF, so this is a wrong key or a forged frame)
+            - verifying or publishing fails (error - same)
         """
-        # Full body wrapped in catch-log-drop, including the final
-        # publish - a raise anywhere in here must never escape this
-        # handler.
         try:
-            if not pmt.is_pair(msg):
-                self.logger.error(f"Received non-PDU message: {msg}")
-                return
-
-            dict_msg = pmt.car(msg)
-            payload_u8vector = pmt.cdr(msg)
-
-            if not pmt.is_u8vector(payload_u8vector):
-                self.logger.error(f"Received non-u8vector payload: {payload_u8vector}")
-                return
-
-            if not pmt.is_dict(dict_msg):
-                self.logger.error(f"Received non-dict metadata: {dict_msg}")
-                return
-
-            # Disabled: pass the payload through, but still drop the key -
-            # nothing downstream needs it.
-            if not self.authentication_state:
-                self.message_port_pub(pmt.intern("out"), pmt.cons(pmt.dict_delete(dict_msg, pmt.intern("auth_key")), payload_u8vector))
-                return
-
-            # If authentication state is True, perform verification
-            secret_bytes = self._extract_secret(dict_msg)
-            if secret_bytes is None:
-                self.logger.error(f"Failed to extract valid authentication key from message: {dict_msg}")
-                return
-
-            counter = self._extract_counter(dict_msg)
-            if counter is None:
-                self.logger.error(f"Failed to extract valid sdls_counter from message: {dict_msg}")
-                return
-
-            payload_bytes = bytes(pmt.u8vector_elements(payload_u8vector))
-
-            tag = None
-            encap_prefix = b""
-            sdls = pmt.dict_ref(dict_msg, pmt.intern("sdls"), pmt.PMT_NIL)
-            if not pmt.eqv(sdls, pmt.PMT_NIL) and pmt.is_dict(sdls):
-                trailer = pmt.dict_ref(sdls, pmt.intern("security_trailer"), pmt.PMT_NIL)
-                if pmt.is_u8vector(trailer):
-                    tag = bytes(pmt.u8vector_elements(trailer))
-
-            encap_meta = pmt.dict_ref(dict_msg, pmt.intern("encapsulation_header"), pmt.PMT_NIL)
-            if not pmt.eqv(encap_meta, pmt.PMT_NIL):
-                encap_bytes = self._build_encapsulation_header(encap_meta)
-                if encap_bytes is not None:
-                    encap_prefix = encap_bytes
-
-            if tag is None:
-                split = self._split_payload_tag(payload_bytes)
-                if split is None:
-                    return
-                payload, tag = split
-                mac_payload = payload
-                out_payload_bytes = payload
-            else:
-                has_encap = bool(encap_prefix) and payload_bytes.startswith(encap_prefix)
-                mac_payload = payload_bytes if has_encap else encap_prefix + payload_bytes
-                out_payload_bytes = payload_bytes[len(encap_prefix):] if has_encap else payload_bytes
-
-            if not self._verify_tag(secret_bytes, counter, mac_payload, tag):
-                self.logger.error("Authentication tag verification failed; dropping message.")
-                return
-
-            dict_msg = pmt.dict_delete(dict_msg, pmt.intern("auth_key"))
-            out_payload = pmt.init_u8vector(len(out_payload_bytes), list(out_payload_bytes))
-            msg_out = pmt.cons(dict_msg, out_payload)
-            self.message_port_pub(pmt.intern("out"), msg_out)
-            self.logger.info("OK")
+            meta, frame = sdls_frame.unpack(msg)
+            if self.authentication_state:
+                shortest = (sdls_frame.header_bytes(frame, self.frame_type) + sdls_frame.SECURITY_HEADER_BYTES
+                            + sdls_frame.MAC_BYTES)
+                if len(frame) < shortest:
+                    raise ValueError(f"{len(frame)} bytes are too short for a security header and a MAC")
+                frame, tag = frame[:-sdls_frame.MAC_BYTES], frame[-sdls_frame.MAC_BYTES:]
+                mac = CMAC.new(sdls_frame.read_key(meta, "auth_key"), ciphermod=AES)
+                mac.update(sdls_frame.authentication_payload(frame, self.frame_type))
+                try:
+                    mac.verify(tag)
+                except ValueError:
+                    raise ValueError("the MAC doesn't match") from None
+            meta = pmt.dict_delete(meta, pmt.intern("auth_key"))
+            self.message_port_pub(pmt.intern("out"), sdls_frame.pack(meta, frame))
         except Exception as exc:
-            self.logger.error(f"Failed to verify or publish message: {exc}")
-            return
+            self.logger.error(f"Frame not authenticated, dropped: {exc}.")

@@ -10,6 +10,7 @@ from gnuradio import gr
 import pmt
 
 from ..common.fecf import FECF_BYTES, fecf_crc
+from ..common.sdls_apply import added_bytes, check_mode
 from .tm_packets import is_idle, packet_header_length, packet_length
 
 SCID_MAX = 0x3FF  # 10 bits
@@ -41,11 +42,16 @@ class tm_frame_encoder(gr.basic_block):
     starting in each frame - the packet itself, an idle packet, or none.
     Every frame but the last carries the metadata `burst_more` = True, so
     the Burst Builder sends the CADUs of one PDU as one burst.
+
+    SDLS is applied to the finished frames (355.0-B-2), so it follows this
+    block, and the FECF follows SDLS: with sdls_mode the frames come out
+    shorter than frame_length by what SDLS Apply and digital.crc_append add.
     """
 
     def __init__(self, scid: int = 0x0, vcid: int = 0x0, frame_length: int = 223,
                  secondary_header: bool = False, secondary_header_data: str = "00",
-                 ocf: bool = False, ocf_value: int = 0x0, fecf: bool = False):
+                 ocf: bool = False, ocf_value: int = 0x0, fecf: bool = False,
+                 sdls_mode: int = 0):
         """
         Args:
             scid (int): Spacecraft ID (10 bits), used when the metadata
@@ -61,12 +67,17 @@ class tm_frame_encoder(gr.basic_block):
             ocf (bool): add an Operational Control Field.
             ocf_value (int): its 4 bytes, used when the metadata carries
                 none; only with ocf.
-            fecf (bool): add a Frame Error Control Field (CRC-16).
+            fecf (bool): add a Frame Error Control Field (CRC-16); with
+                sdls_mode only leave room for it.
+            sdls_mode (int): 0 = no SDLS; 1, 2 or 3 = leave room for what
+                SDLS Apply adds in this mode.
 
         Raises:
             ValueError: scid, vcid or ocf_value doesn't fit its field, the
-                secondary header data isn't 1-63 bytes of hexadecimal, or
-                frame_length leaves no data byte or exceeds 2048.
+                secondary header data isn't 1-63 bytes of hexadecimal,
+                frame_length leaves no data byte or exceeds 2048, sdls_mode
+                is outside 0-3, or both ocf and sdls_mode are set (the OCF
+                would have to follow the MAC).
         """
         gr.basic_block.__init__(self, name="TM Frame Encoder", in_sig=None, out_sig=None)
 
@@ -78,7 +89,11 @@ class tm_frame_encoder(gr.basic_block):
         self.vcid = int(vcid)
         self.secondary_header = bool(secondary_header)
         self.ocf = bool(ocf)
-        self.fecf = bool(fecf)
+        self.sdls_mode = int(sdls_mode)
+        if self.sdls_mode and self.ocf:
+            raise ValueError("An OCF can't be used together with SDLS.")
+        added_later = (added_bytes(check_mode(self.sdls_mode)) + (FECF_BYTES if fecf else 0)) if self.sdls_mode else 0
+        self.fecf = bool(fecf) and not self.sdls_mode
 
         self._secondary_header_data = b""
         if self.secondary_header:
@@ -94,7 +109,7 @@ class tm_frame_encoder(gr.basic_block):
         self.ocf_value = int(ocf_value)
 
         overhead = (PRIMARY_HEADER_BYTES + (1 + len(self._secondary_header_data) if self.secondary_header else 0)
-                    + (OCF_BYTES if self.ocf else 0) + (FECF_BYTES if self.fecf else 0))
+                    + (OCF_BYTES if self.ocf else 0) + (FECF_BYTES if self.fecf else 0) + added_later)
         if not overhead < frame_length <= FRAME_LENGTH_MAX:
             raise ValueError(f"frame_length must be {overhead + 1}-{FRAME_LENGTH_MAX} bytes with these fields, "
                              f"got {frame_length}.")
@@ -164,8 +179,8 @@ class tm_frame_encoder(gr.basic_block):
                 values for this PDU.
 
         Publishes:
-            "out" (pmt_pair): one PDU per frame, frame_length bytes, in
-                order, each with the input metadata plus `burst_more`:
+            "out" (pmt_pair): one PDU per frame, frame_length bytes (less
+                what is added later, with sdls_mode), in order, each with the input metadata plus `burst_more`:
                 True on every frame but the last, False on the last.
 
         Drops when:
