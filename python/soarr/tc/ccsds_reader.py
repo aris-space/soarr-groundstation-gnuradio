@@ -393,7 +393,6 @@ class ccsds_reader(gr.basic_block):
                 tc_header_meta = pmt.dict_add(tc_header_meta, pmt.intern("reserve"), pmt.from_long(int(parsed.tc_header.reserve)))
                 tc_header_meta = pmt.dict_add(tc_header_meta, pmt.intern("scid"), pmt.from_long(int(parsed.tc_header.scid)))
                 tc_header_meta = pmt.dict_add(tc_header_meta, pmt.intern("vcid"), pmt.from_long(int(parsed.tc_header.vcid)))
-                tc_header_meta = pmt.dict_add(tc_header_meta, pmt.intern("vcid_counter"), pmt.from_long(int(parsed.tc_header.fsn)))
                 tc_header_meta = pmt.dict_add(tc_header_meta, pmt.intern("fsn"), pmt.from_long(int(parsed.tc_header.fsn)))
                 tc_header_meta = pmt.dict_add(tc_header_meta, pmt.intern("frame_length"), pmt.from_long(int(parsed.tc_header.frame_length)))
             telecommand_meta = pmt.dict_add(telecommand_meta, pmt.intern("tc_header"), tc_header_meta)

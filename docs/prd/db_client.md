@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Looks up key/security material and per-frame counters by SCID/SPI and
+Looks up key/security material and the per-frame SDLS counter by SCID/SPI and
 returns them via a `db_call`/`db_callback` request/response pair, in one
 of three modes: an in-memory dummy entry (`type=0`), a local YAML file
 (`type=1`), or a remote database (`type=2`, unimplemented stub that
@@ -28,7 +28,7 @@ Confirmed via `python/soarr/tests/qa_tx_chain.py`'s `msg_connect` wiring
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
 | `db_call` | input | PDU: `(metadata_dict . payload_u8vector_or_PMT_NIL)`. Metadata must include `scid`/`spi` (int), each checked at the top level first, falling back to `telecommand.tc_header.scid`/`sdls.security_header.spi` (see Behavior). Optional `db_role` (symbol): `"rx"` marks an RX lookup, which doesn't count (see Behavior); `inject_db` always sets it. | `pmt.cons({scid: 0x155, spi: 1}, u8vector(payload))` |
-| `db_callback` | output | PDU: `(metadata_dict . payload_or_PMT_NIL)`. Metadata carries the looked-up `scid`/`spi`/`bypass`/`control` (echoed from the query), plus `vcid`/`crypt_key`/`auth_key`/`sdls_counter`/`vcid_counter` (looked up), plus the query's `db_request_id` if it has one — `inject_db` uses it to pair the response with its request. Payload is the query's own payload if `forward_body=True` and it's a u8vector; otherwise `PMT_NIL`. | `pmt.cons({vcid: 0x12, crypt_key: "...", ...}, u8vector(payload))` |
+| `db_callback` | output | PDU: `(metadata_dict . payload_or_PMT_NIL)`. Metadata carries the looked-up `scid`/`spi` (echoed from the query), plus `vcid`/`crypt_key`/`auth_key`/`sdls_counter` (looked up), plus the query's `db_request_id` if it has one — `inject_db` uses it to pair the response with its request. Payload is the query's own payload if `forward_body=True` and it's a u8vector; otherwise `PMT_NIL`. | `pmt.cons({vcid: 0x12, crypt_key: "...", ...}, u8vector(payload))` |
 
 ## Parameters
 
@@ -38,8 +38,8 @@ Confirmed via `python/soarr/tests/qa_tx_chain.py`'s `msg_connect` wiring
 | `ip`, `port` | str, int | `"127.0.0.1"`, `80` | Reserved for `type=2`'s remote DB mode; unused since that mode isn't implemented. |
 | `yaml_path` | str | `""` | Path to the YAML file for `type=1`. Missing file, missing PyYAML, a parse failure, a non-mapping root, or zero valid entries all fall back to dummy (logged at `error`). |
 | `forward_body` | bool | `True` | If `True` and the query's payload is a u8vector, echoes it back on `db_callback`; otherwise the response payload is `PMT_NIL`. Currently has no real effect on `inject_db`, the only consumer in this repo — it always uses its own independently-tracked pending payload instead (see Behavior). Kept for a future consumer that might not track its own pending payload. |
-| `auto_reset_counters` | bool | `False` | `type=0` only: if `True`, `sdls_counter` resets to `0` after its max value is served instead of the entry being refused — reusing AES-CTR counters, for long test runs. Only allowed with the built-in test keys (`TEST_CRYPT_KEY`/`TEST_AUTH_KEY`, the `crypt_key`/`auth_key` defaults); with any other key the constructor raises `ValueError`. Has no effect on `vcid_counter`, which always wraps. |
-| `scid`, `spi`, `vcid`, `crypt_key`, `auth_key`, `sdls_counter`, `vcid_counter` | — | see code | The dummy (`type=0`) entry's fields, each independently configurable. |
+| `auto_reset_counters` | bool | `False` | `type=0` only: if `True`, `sdls_counter` resets to `0` after its max value is served instead of the entry being refused — reusing AES-CTR counters, for long test runs. Only allowed with the built-in test keys (`TEST_CRYPT_KEY`/`TEST_AUTH_KEY`, the `crypt_key`/`auth_key` defaults); with any other key the constructor raises `ValueError`. |
+| `scid`, `spi`, `vcid`, `crypt_key`, `auth_key`, `sdls_counter` | — | see code | The dummy (`type=0`) entry's fields, each independently configurable. |
 | `key_state_enc`, `key_state_auth` | str | `"active"` | The dummy entry's key states: `"active"` or `"inactive"`, in any case (see Behavior); anything else raises `ValueError`. GRC offers them as a dropdown. |
 
 ## Behavior / edge cases / current error handling
@@ -49,14 +49,14 @@ and its authentication key (`auth`), `"active"` or `"inactive"`. Only an
 active key is handed out; an inactive one is answered as `PMT_NIL`
 (logged at `info`), which `inject_db` passes on and the SDLS step that
 needs the key — encryption or MAC, on TX or RX — refuses, dropping the
-frame. The other key of the entry, and the counters, are served as
+frame. The other key of the entry, and the counter, are served as
 usual. In a YAML file `key_state` holds `enc` and `auth`; either left out
 is active, and any other value makes the entry invalid, so it is not
 loaded (logged at `error`).
 
-**Lookup key resolution** (`_resolve_scid_spi`/`_resolve_bypass_control`):
-`scid`/`spi`/`bypass`/`control` are each resolved *independently* — top
-level first, falling back to `telecommand.tc_header.<key>`/
+**Lookup key resolution** (`_resolve_scid_spi`):
+`scid` and `spi` are each resolved *independently* — top
+level first, falling back to `telecommand.tc_header.scid`/
 `sdls.security_header.spi` only for that specific key if it's absent at
 the top level, matching `inject_db._resolve_key`'s established per-key
 independence. `scid`/`spi` are always present in the query's own
@@ -67,35 +67,28 @@ them straight back on `db_callback`. Since `inject_db`'s merge only
 fires for keys genuinely absent from its pending metadata, and pending
 already has `scid`/`spi`, this block's echoed values are normally
 *discarded* by that merge, not nested — a different relationship to
-`inject_db`'s merge logic than `vcid`/`vcid_counter`/`sdls_counter`
+`inject_db`'s merge logic than `vcid`/`sdls_counter`
 (which `db_client` genuinely does originate fresh, and which do end up
-nested, per `inject_db.py`'s PRD). In `inject_db`'s TX role the two
-counters are always taken from this block, even when the query already
-carried some; in its RX role the frame's counters win.
+nested, per `inject_db.py`'s PRD). In `inject_db`'s TX role the
+counter is always taken from this block, even when the query already
+carried one; in its RX role the frame's counter wins.
 
 **Counter model**: each dummy/YAML entry is a persistent, mutable dict
-stored in `self._db` — `sdls_counter`/`vcid_counter` are served, then
-incremented in place (`entry["sdls_counter"] = ...`), so counters
-genuinely persist and monotonically increase across calls for the
-lifetime of the block instance (not reset per-call). `sdls_counter` is
+stored in `self._db` — `sdls_counter` is served, then
+incremented in place (`entry["sdls_counter"] = ...`), so it
+genuinely persists and monotonically increases across calls for the
+lifetime of the block instance (not reset per-call). It is
 modeled as **32-bit** (`SDLS_COUNTER_MAX = 0xFFFFFFFF`) — it is transmitted
 as the 4-byte IV in `sdls_header`'s Security Header, and every SDLS block
-accepts exactly 0 to 2³²−1. `vcid_counter` is **8-bit**
-(`VCID_COUNTER_MAX = 0xFF`). A stored counter outside its range is
+accepts exactly 0 to 2³²−1. A stored counter outside its range is
 rejected per request (logged at `error`, no publish).
 
-**Counter overflow**: counters are incremented *after* publishing the
-current (pre-increment) value, so the query that reaches a counter's max
+**Counter overflow**: the counter is incremented *after* publishing the
+current (pre-increment) value, so the query that reaches its max
 still gets a valid response — only the *next* query at that SCID/SPI is
-affected. The two counters overflow differently:
-
-- **`vcid_counter`** is the TC frame sequence number N(S), which CCSDS
-  232.0-B counts modulo 256 — it always wraps `255 → 0`, in every mode,
-  independent of `auto_reset_counters`. It has no security role, so
-  wrapping needs no new key.
-- **`sdls_counter`**: `_checked_increment` raises `OverflowError` at its
-  max; with `type=0 and auto_reset_counters` it resets to `0` (test keys
-  only — see Parameters), otherwise the entry is marked exhausted.
+affected. `_checked_increment` raises `OverflowError` at the max; with
+`type=0 and auto_reset_counters` the counter resets to `0` (test keys
+only — see Parameters), otherwise the entry is marked exhausted.
 
 **`sdls_counter` exhaustion**: without auto-reset, an `sdls_counter`
 overflow marks the entry `sdls_counter_exhausted`, and every later query
@@ -105,10 +98,10 @@ pair, which breaks AES-CTR confidentiality. Other entries are unaffected.
 The entry stays refused until the block is restarted with a new key.
 
 **RX lookups don't count**: a query with `db_role` `"rx"` (from
-`inject_db(role="rx")`) is served without advancing either counter and
-is answered even for an exhausted entry. RX reads its counters from the
+`inject_db(role="rx")`) is served without advancing the counter and
+is answered even for an exhausted entry. RX reads its counter from the
 received frame and needs only the keys from the database; counting its
-lookups would exhaust the RX database after 65,536 received frames. Any
+lookups would one day exhaust the RX database. Any
 other (or missing) `db_role` counts as a TX lookup.
 
 **`forward_body=False` (or a non-u8vector query payload)**: the
@@ -150,14 +143,14 @@ None — this block is pure key/counter lookup, not a CCSDS-defined layer.
 
 ## Test coverage
 
-- `python/soarr/common/qa_db_client.py` — 29 test methods (`test_instance` +
-  `test_001`–`test_028`): a dummy-mode lookup returning every expected
-  field and incrementing both counters across two calls, a missing
+- `python/soarr/common/qa_db_client.py` — 27 test methods (`test_instance`
+  and `test_001`–`test_028`, without 017 and 023): a dummy-mode lookup returning every expected
+  field and incrementing the counter across two calls, a missing
   `scid`/`spi` and an unknown `scid`/`spi` each emitting nothing, YAML
   mode loading a flat-layout entry and using it (`test_004`), an
-  `sdls_counter` already at max being served once, then refused, while
-  `vcid_counter` wraps to `0` (`auto_reset_counters` off, `test_005`), configurable dummy SCID/SPI/VCID,
-  configurable dummy keys, configurable dummy initial counters,
+  `sdls_counter` already at max being served once, then refused
+  (`auto_reset_counters` off, `test_005`), configurable dummy SCID/SPI/VCID,
+  configurable dummy keys, configurable dummy initial counter,
   dummy key states accepted as `active`/`inactive` in any case and
   anything else raising (`test_009`), every dummy parameter combined in
   one test, `forward_body=True` preserving a u8vector payload,
@@ -168,8 +161,7 @@ None — this block is pure key/counter lookup, not a CCSDS-defined layer.
   dropped cleanly instead of crashing the handler (`test_015`), `scid`
   and `spi` resolved independently — a valid top-level `scid` surviving
   even when top-level `spi` is absent and a differing nested `scid`
-  exists (`test_016`), the same independence for `bypass`/`control`
-  (`test_017`), the nested-by-SCID YAML layout — distinct from
+  exists (`test_016`), the nested-by-SCID YAML layout — distinct from
   `test_004`'s flat layout, with no explicit `SCID`/`SPI` field on the
   inner entries (`test_018`), and a mock-forced publish failure proven to
   be caught and dropped rather than raised through the real handler
@@ -177,7 +169,6 @@ None — this block is pure key/counter lookup, not a CCSDS-defined layer.
   (`test_020`), an exhausted entry refused while another entry keeps
   being served (`test_021`), `db_request_id` echoed back when the
   query carries one and absent otherwise (`test_022`),
-  `vcid_counter` served as `254, 255, 0, 1` in YAML mode (`test_023`),
   `auto_reset_counters` refused with a non-test `crypt_key` or
   `auth_key` (`test_024`), custom keys accepted with it off
   (`test_025`), and an RX lookup served without counting, even for an

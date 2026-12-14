@@ -96,8 +96,6 @@ class qa_inject_db(gr_unittest.TestCase):
             meta = pmt.make_dict()
             meta = pmt.dict_add(meta, pmt.intern("telecommand"), self._mk_nested_tc({
                 "scid": 0x155,
-                "bypass_flag": False,
-                "control_flag": True,
             }))
             meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({"spi": 1}))
             msg = pmt.cons(meta, pmt.init_u8vector(3, [1, 2, 3]))
@@ -125,8 +123,6 @@ class qa_inject_db(gr_unittest.TestCase):
             meta = pmt.make_dict()
             meta = pmt.dict_add(meta, pmt.intern("telecommand"), self._mk_nested_tc({
                 "scid": 0x155,
-                "bypass_flag": False,
-                "control_flag": True,
             }))
             msg = pmt.cons(meta, pmt.init_u8vector(3, [1, 2, 3]))
             block.send_db_call(msg)
@@ -142,8 +138,6 @@ class qa_inject_db(gr_unittest.TestCase):
             meta = pmt.make_dict()
             meta = pmt.dict_add(meta, pmt.intern("telecommand"), self._mk_nested_tc({
                 "scid": pmt.PMT_NIL,
-                "bypass_flag": False,
-                "control_flag": True,
             }))
             meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({"spi": 1}))
             msg = pmt.cons(meta, pmt.init_u8vector(3, [1, 2, 3]))
@@ -161,9 +155,6 @@ class qa_inject_db(gr_unittest.TestCase):
             meta = pmt.dict_add(meta, pmt.intern("telecommand"), self._mk_nested_tc({
                 "scid": 0x155,
                 "vcid": 0x12,
-                "vcid_counter": 1,
-                "bypass_flag": False,
-                "control_flag": True,
             }))
             meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({
                 "spi": 1,
@@ -189,9 +180,6 @@ class qa_inject_db(gr_unittest.TestCase):
             meta = pmt.dict_add(meta, pmt.intern("telecommand"), self._mk_nested_tc({
                 "scid": 0x155,
                 "vcid": 0x12,
-                "vcid_counter": 1,
-                "bypass_flag": False,
-                "control_flag": True,
             }))
             meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({
                 "spi": 1,
@@ -217,9 +205,6 @@ class qa_inject_db(gr_unittest.TestCase):
             meta = pmt.dict_add(meta, pmt.intern("telecommand"), self._mk_nested_tc({
                 "scid": 0x155,
                 "vcid": 0x12,
-                "vcid_counter": 1,
-                "bypass_flag": False,
-                "control_flag": True,
             }))
             meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({
                 "spi": 1,
@@ -245,9 +230,6 @@ class qa_inject_db(gr_unittest.TestCase):
             meta = pmt.dict_add(meta, pmt.intern("telecommand"), self._mk_nested_tc({
                 "scid": 0x155,
                 "vcid": 0x12,
-                "vcid_counter": 1,
-                "bypass_flag": False,
-                "control_flag": True,
             }))
             meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({
                 "spi": 1,
@@ -270,9 +252,6 @@ class qa_inject_db(gr_unittest.TestCase):
             meta = pmt.dict_add(meta, pmt.intern("telecommand"), self._mk_nested_tc({
                 "scid": 0x155,
                 "vcid": pmt.intern("12"),
-                "vcid_counter": 1,
-                "bypass_flag": False,
-                "control_flag": True,
             }))
             meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({
                 "spi": 1,
@@ -294,8 +273,6 @@ class qa_inject_db(gr_unittest.TestCase):
             meta = pmt.make_dict()
             meta = pmt.dict_add(meta, pmt.intern("telecommand"), self._mk_nested_tc({
                 "scid": 0x155,
-                "bypass_flag": False,
-                "control_flag": True,
             }))
             meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({"spi": 1}))
             msg = pmt.cons(meta, pmt.PMT_NIL)
@@ -305,26 +282,6 @@ class qa_inject_db(gr_unittest.TestCase):
 
         self.assertEqual(len(published), 0)
 
-    def test_010_in_accepts_integer_bool_flags(self):
-        block = inject_db()
-        original_pub, published = self._capture_pub(block)
-        try:
-            meta = pmt.make_dict()
-            meta = pmt.dict_add(meta, pmt.intern("telecommand"), self._mk_nested_tc({
-                "scid": 0x155,
-                "bypass_flag": 0,
-                "control_flag": 1,
-            }))
-            meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({"spi": 1}))
-            msg = pmt.cons(meta, pmt.init_u8vector(3, [1, 2, 3]))
-            block.send_db_call(msg)
-        finally:
-            self._restore_pub(block, original_pub)
-
-        self.assertEqual(len(published), 1)
-        out_port, _ = published[0]
-        self.assertTrue(pmt.eqv(out_port, pmt.intern("db_call")))
-
     def test_011_send_db_call_missing_spi_emits_nothing(self):
         block = inject_db()
         original_pub, published = self._capture_pub(block)
@@ -332,8 +289,6 @@ class qa_inject_db(gr_unittest.TestCase):
             meta = pmt.make_dict()
             meta = pmt.dict_add(meta, pmt.intern("telecommand"), self._mk_nested_tc({
                 "scid": 0x155,
-                "bypass_flag": False,
-                "control_flag": True,
             }))
             msg = pmt.cons(meta, pmt.init_u8vector(3, [1, 2, 3]))
             block.send_db_call(msg)
@@ -349,8 +304,6 @@ class qa_inject_db(gr_unittest.TestCase):
             meta = pmt.make_dict()
             meta = pmt.dict_add(meta, pmt.intern("telecommand"), self._mk_nested_tc({
                 "scid": 0x155,
-                "bypass_flag": False,
-                "control_flag": True,
             }))
             meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({"spi": 1}))
             in_msg = pmt.cons(meta, pmt.init_u8vector(3, [1, 2, 3]))
@@ -360,7 +313,6 @@ class qa_inject_db(gr_unittest.TestCase):
                 "auth_key": pmt.intern("FFEEDDCCBBAA99887766554433221100FFEEDDCCBBAA99887766554433221100"),
                 "crypt_key": pmt.intern("00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF"),
                 "vcid": 0x12,
-                "vcid_counter": 7,
                 "sdls_counter": 9,
             })
             db_msg = pmt.cons(db_meta, pmt.init_u8vector(3, [9, 9, 9]))
@@ -373,17 +325,14 @@ class qa_inject_db(gr_unittest.TestCase):
         self.assertTrue(pmt.eqv(out_port, pmt.intern("out")))
         out_meta = pmt.car(out_msg)
         tc_vcid = self._get_nested_value(out_meta, ["telecommand", "tc_header", "vcid"])
-        tc_vcid_counter = self._get_nested_value(out_meta, ["telecommand", "tc_header", "vcid_counter"])
         sdls_counter = self._get_nested_value(out_meta, ["sdls", "security_header", "sdls_counter"])
         self.assertTrue(pmt.is_integer(tc_vcid) and int(pmt.to_long(tc_vcid)) == 0x12)
-        self.assertTrue(pmt.is_integer(tc_vcid_counter) and int(pmt.to_long(tc_vcid_counter)) == 7)
         self.assertTrue(pmt.is_integer(sdls_counter) and int(pmt.to_long(sdls_counter)) == 9)
 
-    # The request's own keys win, except the counters: sdls_counter and
-    # vcid_counter are owned by the database, which assigns and increments
-    # them, so its values replace whatever the request (e.g. data_creator)
-    # carried.
-    def test_013_db_merge_keeps_request_keys_but_takes_db_counters(self):
+    # The request's own keys win, except sdls_counter: the database owns,
+    # assigns and increments it, so its value replaces whatever the request
+    # (e.g. data_creator) carried.
+    def test_013_db_merge_keeps_request_keys_but_takes_db_counter(self):
         block = inject_db()
         original_pub, published = self._capture_pub(block)
         try:
@@ -391,9 +340,6 @@ class qa_inject_db(gr_unittest.TestCase):
             meta = pmt.dict_add(meta, pmt.intern("telecommand"), self._mk_nested_tc({
                 "scid": 0x155,
                 "vcid": 0x44,
-                "vcid_counter": 3,
-                "bypass_flag": False,
-                "control_flag": True,
             }))
             meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({
                 "spi": 1,
@@ -404,7 +350,6 @@ class qa_inject_db(gr_unittest.TestCase):
 
             db_meta = self._mk_meta({
                 "vcid": 0x12,
-                "vcid_counter": 99,
                 "sdls_counter": 77,
                 "auth_key": pmt.PMT_NIL,
                 "crypt_key": pmt.PMT_NIL,
@@ -419,10 +364,8 @@ class qa_inject_db(gr_unittest.TestCase):
         self.assertTrue(pmt.eqv(out_port, pmt.intern("out")))
         out_meta = pmt.car(out_msg)
         tc_vcid = self._get_nested_value(out_meta, ["telecommand", "tc_header", "vcid"])
-        tc_vcid_counter = self._get_nested_value(out_meta, ["telecommand", "tc_header", "vcid_counter"])
         sdls_counter = self._get_nested_value(out_meta, ["sdls", "security_header", "sdls_counter"])
         self.assertTrue(pmt.is_integer(tc_vcid) and int(pmt.to_long(tc_vcid)) == 0x44)
-        self.assertTrue(pmt.is_integer(tc_vcid_counter) and int(pmt.to_long(tc_vcid_counter)) == 99)
         self.assertTrue(pmt.is_integer(sdls_counter) and int(pmt.to_long(sdls_counter)) == 77)
 
         # A genuinely nil auth_key/crypt_key must survive the merge as
@@ -442,9 +385,6 @@ class qa_inject_db(gr_unittest.TestCase):
             meta = pmt.dict_add(meta, pmt.intern("telecommand"), self._mk_nested_tc({
                 "scid": 0x155,
                 "vcid": 0x12,
-                "vcid_counter": 1,
-                "bypass_flag": False,
-                "control_flag": True,
             }))
             meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({
                 "spi": 1,
@@ -468,8 +408,6 @@ class qa_inject_db(gr_unittest.TestCase):
             meta = pmt.make_dict()
             meta = pmt.dict_add(meta, pmt.intern("telecommand"), self._mk_nested_tc({
                 "scid": 0x155,
-                "bypass_flag": False,
-                "control_flag": True,
             }))
             meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({"spi": 1}))
             msg = pmt.cons(meta, pmt.init_u8vector(3, [1, 2, 3]))
@@ -490,9 +428,6 @@ class qa_inject_db(gr_unittest.TestCase):
             meta = pmt.dict_add(meta, pmt.intern("telecommand"), self._mk_nested_tc({
                 "scid": 0x155,
                 "vcid": 0x12,
-                "vcid_counter": 1,
-                "bypass_flag": False,
-                "control_flag": True,
             }))
             meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({
                 "spi": 1,
@@ -521,8 +456,6 @@ class qa_inject_db(gr_unittest.TestCase):
             in_meta = pmt.make_dict()
             in_meta = pmt.dict_add(in_meta, pmt.intern("telecommand"), self._mk_nested_tc({
                 "scid": 0x155,
-                "bypass_flag": False,
-                "control_flag": True,
             }))
             in_meta = pmt.dict_add(in_meta, pmt.intern("sdls"), self._mk_nested_sdls({"spi": 1}))
             in_msg = pmt.cons(in_meta, pmt.init_u8vector(3, [1, 2, 3]))
@@ -532,7 +465,6 @@ class qa_inject_db(gr_unittest.TestCase):
                 "auth_key": pmt.intern("FFEEDDCCBBAA99887766554433221100FFEEDDCCBBAA99887766554433221100"),
                 "crypt_key": pmt.intern("00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF"),
                 "vcid": 0x12,
-                "vcid_counter": 7,
                 "sdls_counter": 9,
             })
             db_msg = pmt.cons(db_meta, pmt.PMT_NIL)
@@ -558,7 +490,6 @@ class qa_inject_db(gr_unittest.TestCase):
                 "auth_key": pmt.intern("FFEEDDCCBBAA99887766554433221100FFEEDDCCBBAA99887766554433221100"),
                 "crypt_key": pmt.intern("00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF"),
                 "vcid": 0x12,
-                "vcid_counter": 7,
                 "sdls_counter": 9,
             })
             db_msg = pmt.cons(db_meta, pmt.PMT_NIL)
@@ -577,8 +508,6 @@ class qa_inject_db(gr_unittest.TestCase):
         meta = pmt.make_dict()
         meta = pmt.dict_add(meta, pmt.intern("telecommand"), self._mk_nested_tc({
             "scid": 0x155,
-            "bypass_flag": False,
-            "control_flag": True,
         }))
         meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({"spi": spi}))
         return pmt.cons(meta, pmt.init_u8vector(len(payload), payload))
@@ -591,7 +520,6 @@ class qa_inject_db(gr_unittest.TestCase):
             "auth_key": pmt.intern(self.AUTH_KEY),
             "crypt_key": pmt.intern(self.CRYPT_KEY),
             "vcid": 0x12,
-            "vcid_counter": 1,
             "sdls_counter": sdls_counter,
         })
         if request_id is not None:
@@ -764,15 +692,14 @@ entries:
         self.assertEqual(self._outputs(published), [(bytes([0xB]), 200), (bytes([0xA]), 100)])
 
 
-    def test_027_top_level_request_counters_replaced_by_db(self):
-        # Counters the request carries at the top level would shadow the
-        # nested ones downstream (blocks check the top level first), so
-        # they are removed and the database's values go to the nested path.
+    def test_027_top_level_request_counter_replaced_by_db(self):
+        # A counter the request carries at the top level would shadow the
+        # nested one downstream (blocks check the top level first), so it
+        # is removed and the database's value goes to the nested path.
         block = inject_db()
         original_pub, published = self._capture_pub(block)
         try:
-            meta = self._mk_meta({"scid": 0x155, "spi": 1, "bypass": False, "control": True,
-                                  "vcid_counter": 3, "sdls_counter": 5})
+            meta = self._mk_meta({"scid": 0x155, "spi": 1, "sdls_counter": 5})
             block.send_db_call(pmt.cons(meta, pmt.init_u8vector(1, [1])))
             (call,) = self._db_calls(published)
             block.send_msg_out(self._mk_response(self._request_id(call), 77))
@@ -782,17 +709,14 @@ entries:
         (out,) = [m for p, m in published if pmt.eqv(p, pmt.intern("out"))]
         out_meta = pmt.car(out)
         self.assertFalse(pmt.dict_has_key(out_meta, pmt.intern("sdls_counter")))
-        self.assertFalse(pmt.dict_has_key(out_meta, pmt.intern("vcid_counter")))
         self.assertEqual(pmt.to_long(self._get_nested_value(out_meta, ["sdls", "security_header", "sdls_counter"])), 77)
-        self.assertEqual(pmt.to_long(self._get_nested_value(out_meta, ["telecommand", "tc_header", "vcid_counter"])), 1)
 
-    def test_028_request_counters_kept_when_db_sends_none(self):
-        # A database that doesn't supply counters leaves the request's own.
+    def test_028_request_counter_kept_when_db_sends_none(self):
+        # A database that doesn't supply a counter leaves the request's own.
         block = inject_db()
         original_pub, published = self._capture_pub(block)
         try:
-            meta = self._mk_meta({"scid": 0x155, "spi": 1, "bypass": False, "control": True,
-                                  "vcid": 0x12, "vcid_counter": 3, "sdls_counter": 5})
+            meta = self._mk_meta({"scid": 0x155, "spi": 1, "vcid": 0x12, "sdls_counter": 5})
             block.send_db_call(pmt.cons(meta, pmt.init_u8vector(1, [1])))
             (call,) = self._db_calls(published)
             db_meta = self._mk_meta({"auth_key": pmt.intern(self.AUTH_KEY), "crypt_key": pmt.intern(self.CRYPT_KEY)})
@@ -803,20 +727,19 @@ entries:
 
         (out,) = [m for p, m in published if pmt.eqv(p, pmt.intern("out"))]
         self.assertEqual(pmt.to_long(pmt.dict_ref(pmt.car(out), pmt.intern("sdls_counter"), pmt.PMT_NIL)), 5)
-        self.assertEqual(pmt.to_long(pmt.dict_ref(pmt.car(out), pmt.intern("vcid_counter"), pmt.PMT_NIL)), 3)
 
 
-    def test_029_rx_role_keeps_the_frames_counters(self):
-        # On RX the counters in the metadata were read from the received
-        # frame (IV, frame sequence number); verification and decryption need
-        # exactly those. A lost frame puts the RX database's own counter out
-        # of step, so it must never replace them.
+    def test_029_rx_role_keeps_the_frames_counter(self):
+        # On RX the counter in the metadata was read from the received frame
+        # (the IV); verification and decryption need exactly that one. A lost
+        # frame puts the RX database's own counter out of step, so it must
+        # never replace it.
         block = inject_db(role="rx")
         original_pub, published = self._capture_pub(block)
         try:
             meta = pmt.make_dict()
             meta = pmt.dict_add(meta, pmt.intern("telecommand"), self._mk_nested_tc({
-                "scid": 0x155, "vcid_counter": 8, "bypass_flag": False, "control_flag": True}))
+                "scid": 0x155}))
             meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({"spi": 1, "sdls_counter": 8}))
             block.send_db_call(pmt.cons(meta, pmt.init_u8vector(1, [1])))
             (call,) = self._db_calls(published)
@@ -827,7 +750,6 @@ entries:
         (out,) = [m for p, m in published if pmt.eqv(p, pmt.intern("out"))]
         out_meta = pmt.car(out)
         self.assertEqual(pmt.to_long(self._get_nested_value(out_meta, ["sdls", "security_header", "sdls_counter"])), 8)
-        self.assertEqual(pmt.to_long(self._get_nested_value(out_meta, ["telecommand", "tc_header", "vcid_counter"])), 8)
 
     def test_030_invalid_role_raises(self):
         with self.assertRaises(ValueError):
@@ -865,8 +787,7 @@ entries:
             for iv in (100, 101, 102):
                 meta = pmt.make_dict()
                 meta = pmt.dict_add(meta, pmt.intern("telecommand"), self._mk_nested_tc({
-                    "scid": 0x155, "vcid": 0x12, "vcid_counter": iv % 256,
-                    "bypass_flag": False, "control_flag": False}))
+                    "scid": 0x155, "vcid": 0x12}))
                 meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({"spi": 1, "sdls_counter": iv}))
                 block.send_db_call(pmt.cons(meta, pmt.init_u8vector(1, [iv])))
                 for call in self._db_calls(published):
@@ -917,10 +838,9 @@ entries:
 
         self.assertEqual(len(block._pending), 0)
 
-    def test_035_frames_without_bypass_and_control_are_looked_up(self):
-        # A TM frame has no bypass or control flag (TC frame fields): the
-        # lookup goes ahead without them, the database answers with its
-        # defaults, and the frame's own counter is kept with role "rx".
+    def test_035_frames_without_a_tc_header_are_looked_up(self):
+        # A TM frame has no TC header: the lookup goes ahead with a top-level
+        # SCID, and the frame's own counter is kept with role "rx".
         from gnuradio.soarr import db_client
 
         block, client = inject_db(role="rx"), db_client()
@@ -934,10 +854,6 @@ entries:
                 client.make_db_call(call)
             for _, response in client_published:
                 block.send_msg_out(response)
-
-            # Present but not a boolean is still refused.
-            bad = pmt.dict_add(meta, pmt.intern("bypass"), pmt.intern("yes"))
-            block.send_db_call(pmt.cons(bad, pmt.init_u8vector(1, [0xE])))
         finally:
             self._restore_pub(block, original_pub)
             self._restore_pub(client, original_client_pub)

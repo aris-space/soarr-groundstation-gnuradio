@@ -28,7 +28,7 @@ The individual blocks stay in the tree for debugging and custom chains.
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
 | `in` | input (stream) | `uint8` items, one bit per item (`0`/`1`), unpacked. | — |
-| `out` | output | PDU: `(metadata_dict . data_field_u8vector)` as `ccsds_reader` publishes it — the parsed TC header (`telecommand.tc_header`), the SDLS header and trailer (`sdls.*`), the encapsulation header where it was parsed (see [ccsds_reader.md](ccsds_reader.md)). | `pmt.cons({telecommand: {tc_header: {scid: 341, vcid_counter: 0, …}}, sdls: {…}}, u8vector(data))` |
+| `out` | output | PDU: `(metadata_dict . data_field_u8vector)` as `ccsds_reader` publishes it — the parsed TC header (`telecommand.tc_header`), the SDLS header and trailer (`sdls.*`), the encapsulation header where it was parsed (see [ccsds_reader.md](ccsds_reader.md)). | `pmt.cons({telecommand: {tc_header: {scid: 341, vcid: 18, …}}, sdls: {…}}, u8vector(data))` |
 
 ## Parameters
 

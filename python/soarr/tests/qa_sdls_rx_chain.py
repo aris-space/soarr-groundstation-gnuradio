@@ -53,7 +53,7 @@ class qa_sdls_rx_chain(gr_unittest.TestCase):
 
         body = SPI.to_bytes(2, "big") + COUNTER.to_bytes(4, "big") + protected
         tfph = ccsds_reader().tc_header().build(dict(
-            tfvn=0, bypass_flag=0, control_flag=0, reserve=0, scid=0x155, vcid=0,
+            tfvn=0, bypass_flag=1, control_flag=0, reserve=0, scid=0x155, vcid=0,
             frame_length=5 + len(body) + 2 - 1, fsn=0))
         return tfph + body + b"\x00\x00"  # FECF: not checked by ccsds_reader
 

@@ -53,7 +53,7 @@ class qa_db_client(gr_unittest.TestCase):
         instance = db_client()
         self.assertIsNotNone(instance)
 
-    def test_001_db_call_returns_fields_and_increments_both_counters(self):
+    def test_001_db_call_returns_fields_and_increments_the_counter(self):
         block = db_client(type=0)
         original_pub, published = self._capture_pub(block)
 
@@ -71,7 +71,6 @@ class qa_db_client(gr_unittest.TestCase):
         self.assertEqual(self._meta_int(out_meta_1, "scid"), 0x155)
         self.assertEqual(self._meta_int(out_meta_1, "spi"), 1)
         self.assertEqual(self._meta_int(out_meta_1, "vcid"), 0x12)
-        self.assertEqual(self._meta_int(out_meta_1, "vcid_counter"), 0)
         self.assertEqual(self._meta_int(out_meta_1, "sdls_counter"), 0)
 
         crypt_key_1 = pmt.symbol_to_string(pmt.dict_ref(out_meta_1, pmt.intern("crypt_key"), pmt.PMT_NIL))
@@ -82,7 +81,6 @@ class qa_db_client(gr_unittest.TestCase):
         out_port_2, out_msg_2 = published[1]
         self.assertTrue(pmt.eqv(out_port_2, pmt.intern("db_callback")))
         out_meta_2 = pmt.car(out_msg_2)
-        self.assertEqual(self._meta_int(out_meta_2, "vcid_counter"), 1)
         self.assertEqual(self._meta_int(out_meta_2, "sdls_counter"), 1)
 
     def test_002_missing_scid_or_spi_emits_no_response(self):
@@ -125,7 +123,6 @@ entries:
     crypt_key: "AAAA"
     auth_key: "BBBB"
     sdls_counter: 12
-    vcid_counter: 34
     key_state:
       enc: active
       auth: inactive
@@ -148,7 +145,6 @@ entries:
         self.assertTrue(pmt.eqv(out_port, pmt.intern("db_callback")))
         out_meta = pmt.car(out_msg)
         self.assertEqual(self._meta_int(out_meta, "vcid"), 5)
-        self.assertEqual(self._meta_int(out_meta, "vcid_counter"), 34)
         self.assertEqual(self._meta_int(out_meta, "sdls_counter"), 12)
         self.assertEqual(
             pmt.symbol_to_string(pmt.dict_ref(out_meta, pmt.intern("crypt_key"), pmt.PMT_NIL)),
@@ -163,13 +159,11 @@ entries:
         VCID = 0x155
         SPI = 1
 
-        # sdls_counter is the 2-byte IV on the wire (sdls_header).
+        # sdls_counter is the 4-byte IV on the wire (sdls_header).
         SDLS_COUNTER_MAX = 0xFFFFFFFF
-        VCID_COUNTER_MAX = 0xFF
 
-        # Force counters to maximum values.
+        # Force the counter to its maximum.
         block._db[str(VCID)][str(SPI)]["sdls_counter"] = SDLS_COUNTER_MAX
-        block._db[str(VCID)][str(SPI)]["vcid_counter"] = VCID_COUNTER_MAX
 
         original_pub, published = self._capture_pub(block)
         try:
@@ -185,14 +179,11 @@ entries:
         self.assertTrue(pmt.eqv(out_port, pmt.intern("db_callback")))
         out_meta = pmt.car(out_msg)
 
-        # Verify counters are at max values in the callback metadata.
+        # Verify the counter is at its maximum in the callback metadata.
         self.assertEqual(self._meta_int(out_meta, "sdls_counter"), SDLS_COUNTER_MAX)
-        self.assertEqual(self._meta_int(out_meta, "vcid_counter"), VCID_COUNTER_MAX)
 
-        # sdls_counter never wraps (that would reuse an AES-CTR counter);
-        # vcid_counter, the frame sequence number, wraps modulo 256.
+        # sdls_counter never wraps: that would reuse an AES-CTR counter.
         self.assertEqual(block._db[str(VCID)][str(SPI)]["sdls_counter"], SDLS_COUNTER_MAX)
-        self.assertEqual(block._db[str(VCID)][str(SPI)]["vcid_counter"], 0)
 
     def test_006_dummy_mode_configurable_scid_spi_vcid(self):
         """Test Dummy mode with custom SCID, SPI, VCID parameters."""
@@ -251,14 +242,12 @@ entries:
     def test_008_dummy_mode_configurable_counters(self):
         """Test Dummy mode with custom initial counter values."""
         custom_sdls_counter = 123
-        custom_vcid_counter = 45
         
         block = db_client(
             type=0,
             scid=0x155,
             spi=1,
             sdls_counter=custom_sdls_counter,
-            vcid_counter=custom_vcid_counter,
         )
         original_pub, published = self._capture_pub(block)
         
@@ -273,12 +262,10 @@ entries:
         # First call should return initial values
         out_meta_1 = pmt.car(published[0][1])
         self.assertEqual(self._meta_int(out_meta_1, "sdls_counter"), custom_sdls_counter)
-        self.assertEqual(self._meta_int(out_meta_1, "vcid_counter"), custom_vcid_counter)
         
         # Second call should return incremented values
         out_meta_2 = pmt.car(published[1][1])
         self.assertEqual(self._meta_int(out_meta_2, "sdls_counter"), custom_sdls_counter + 1)
-        self.assertEqual(self._meta_int(out_meta_2, "vcid_counter"), custom_vcid_counter + 1)
 
     def test_009_dummy_mode_configurable_key_states(self):
         """Dummy key states are "active" or "inactive" (any case); anything else raises."""
@@ -298,7 +285,6 @@ entries:
         custom_crypt = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
         custom_auth = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
         custom_sdls = 999
-        custom_vcid_counter = 88
         
         params = {
             "type": 0,
@@ -308,7 +294,6 @@ entries:
             "crypt_key": custom_crypt,
             "auth_key": custom_auth,
             "sdls_counter": custom_sdls,
-            "vcid_counter": custom_vcid_counter,
             "key_state_enc": "inactive",
             "key_state_auth": "active",
         }
@@ -327,7 +312,6 @@ entries:
         
         self.assertEqual(self._meta_int(out_meta, "vcid"), custom_vcid)
         self.assertEqual(self._meta_int(out_meta, "sdls_counter"), custom_sdls)
-        self.assertEqual(self._meta_int(out_meta, "vcid_counter"), custom_vcid_counter)
         
         returned_crypt = pmt.dict_ref(out_meta, pmt.intern("crypt_key"), pmt.intern("absent"))
         returned_auth = pmt.symbol_to_string(pmt.dict_ref(out_meta, pmt.intern("auth_key"), pmt.PMT_NIL))
@@ -373,11 +357,9 @@ entries:
         SPI = 1
 
         SDLS_COUNTER_MAX = 0xFFFFFFFF
-        VCID_COUNTER_MAX = 0xFF
 
-        # Force counters to maximum values.
+        # Force the counter to its maximum.
         block._db[str(VCID)][str(SPI)]["sdls_counter"] = SDLS_COUNTER_MAX
-        block._db[str(VCID)][str(SPI)]["vcid_counter"] = VCID_COUNTER_MAX
 
         original_pub, published = self._capture_pub(block)
         try:
@@ -391,13 +373,11 @@ entries:
         self.assertTrue(pmt.eqv(out_port, pmt.intern("db_callback")))
         out_meta = pmt.car(out_msg)
 
-        # Verify counters are at max values in the callback metadata.
+        # Verify the counter is at its maximum in the callback metadata.
         self.assertEqual(self._meta_int(out_meta, "sdls_counter"), SDLS_COUNTER_MAX)
-        self.assertEqual(self._meta_int(out_meta, "vcid_counter"), VCID_COUNTER_MAX)
 
-        # With auto-reset enabled for dummy mode, counters should be reset to 0.
+        # With auto-reset enabled for dummy mode, the counter should be reset to 0.
         self.assertEqual(block._db[str(VCID)][str(SPI)]["sdls_counter"], 0)
-        self.assertEqual(block._db[str(VCID)][str(SPI)]["vcid_counter"], 0)
 
     def test_014_auto_reset_disabled_keeps_max_and_refuses(self):
         block = db_client(type=0, auto_reset_counters=False)
@@ -406,11 +386,9 @@ entries:
         SPI = 1
 
         SDLS_COUNTER_MAX = 0xFFFFFFFF
-        VCID_COUNTER_MAX = 0xFF
 
-        # Force counters to maximum values.
+        # Force the counter to its maximum.
         block._db[str(VCID)][str(SPI)]["sdls_counter"] = SDLS_COUNTER_MAX
-        block._db[str(VCID)][str(SPI)]["vcid_counter"] = VCID_COUNTER_MAX
 
         original_pub, published = self._capture_pub(block)
         try:
@@ -424,10 +402,8 @@ entries:
         # refused for every later request.
         self.assertEqual(len(published), 1)
 
-        # sdls_counter stays at max (entry exhausted); vcid_counter wraps
-        # regardless of auto_reset_counters.
+        # sdls_counter stays at max (entry exhausted).
         self.assertEqual(block._db[str(VCID)][str(SPI)]["sdls_counter"], SDLS_COUNTER_MAX)
-        self.assertEqual(block._db[str(VCID)][str(SPI)]["vcid_counter"], 0)
 
     # Additional: a non-pair input must not crash the handler - dropped
     # cleanly (logged, no publish) instead of pmt.car raising out of it.
@@ -476,36 +452,6 @@ entries:
         self.assertEqual(self._meta_int(out_meta, "scid"), 0x155)
         self.assertEqual(self._meta_int(out_meta, "spi"), 1)
 
-    # Additional: same independence fix for bypass/control.
-    def test_017_bypass_control_resolved_independently(self):
-        block = db_client(type=0, scid=0x155, spi=1)
-        original_pub, published = self._capture_pub(block)
-        try:
-            meta = pmt.make_dict()
-            meta = pmt.dict_add(meta, pmt.intern("scid"), pmt.from_long(0x155))
-            meta = pmt.dict_add(meta, pmt.intern("spi"), pmt.from_long(1))
-            # Top-level bypass present (the real value); top-level control absent.
-            meta = pmt.dict_add(meta, pmt.intern("bypass"), pmt.from_bool(True))
-            # Nested tc_header has a different (wrong) bypass, to prove it's
-            # not used when a valid top-level bypass already exists.
-            tc_header = pmt.make_dict()
-            tc_header = pmt.dict_add(tc_header, pmt.intern("bypass"), pmt.from_bool(False))
-            tc_header = pmt.dict_add(tc_header, pmt.intern("control"), pmt.from_bool(True))
-            telecommand = pmt.make_dict()
-            telecommand = pmt.dict_add(telecommand, pmt.intern("tc_header"), tc_header)
-            meta = pmt.dict_add(meta, pmt.intern("telecommand"), telecommand)
-
-            block.make_db_call(pmt.cons(meta, pmt.PMT_NIL))
-        finally:
-            self._restore_pub(block, original_pub)
-
-        self.assertEqual(len(published), 1)
-        out_meta = pmt.car(published[0][1])
-        bypass = pmt.to_bool(pmt.dict_ref(out_meta, pmt.intern("bypass"), pmt.PMT_NIL))
-        control = pmt.to_bool(pmt.dict_ref(out_meta, pmt.intern("control"), pmt.PMT_NIL))
-        self.assertTrue(bypass)
-        self.assertTrue(control)
-
     # Additional: the nested-by-SCID YAML layout (outer key is the SCID,
     # inner keys are SPIs, neither entry carries an explicit SCID/SPI
     # field) is a real accepted layout distinct from the flat one.
@@ -517,7 +463,6 @@ entries:
     crypt_key: "AAAA"
     auth_key: "BBBB"
     sdls_counter: 12
-    vcid_counter: 34
 """
         with tempfile.TemporaryDirectory() as tmp_dir:
             yaml_path = Path(tmp_dir) / "db.yaml"
@@ -625,31 +570,6 @@ entries:
         self.assertEqual(self._meta_int(pmt.car(published[0][1]), "db_request_id"), 42)
         self.assertFalse(pmt.dict_has_key(pmt.car(published[1][1]), pmt.intern("db_request_id")))
 
-    # vcid_counter becomes the TC frame sequence number N(S), which CCSDS
-    # 232.0-B counts modulo 256: 255 is followed by 0, in every DB mode.
-    def test_023_vcid_counter_wraps_modulo_256(self):
-        yaml_content = """
-entries:
-  "a":
-    SCID: 341
-    SPI: 1
-    vcid_counter: 254
-"""
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            yaml_path = Path(tmp_dir) / "db.yaml"
-            yaml_path.write_text(yaml_content, encoding="utf-8")
-
-            block = db_client(type=1, yaml_path=str(yaml_path))
-            original_pub, published = self._capture_pub(block)
-            try:
-                for _ in range(4):
-                    block.make_db_call(self._build_query(341, 1))
-            finally:
-                self._restore_pub(block, original_pub)
-
-        served = [self._meta_int(pmt.car(msg), "vcid_counter") for _, msg in published]
-        self.assertEqual(served, [254, 255, 0, 1])
-
     # Auto-reset reuses (key, counter) pairs, so it is only allowed with
     # the public built-in test keys - never with real key material.
     def test_024_auto_reset_with_custom_key_is_refused(self):
@@ -687,7 +607,6 @@ entries:
 
         self.assertEqual(len(published), 3)  # one TX answer, two RX answers
         self.assertEqual(entry["sdls_counter"], 0xFFFFFFFF)
-        self.assertEqual(entry["vcid_counter"], 1)  # only the TX lookup advanced it
         crypt_key = pmt.dict_ref(pmt.car(published[2][1]), pmt.intern("crypt_key"), pmt.PMT_NIL)
         self.assertEqual(pmt.symbol_to_string(crypt_key), TEST_CRYPT_KEY)
 

@@ -4,7 +4,7 @@ category: '[Soarr]/Utilities'
 
 templates:
   imports: from gnuradio import soarr
-  make: soarr.data_creator(int(${mode}), ${data if payload_source == 'manual' else None}, ${int(data_length_bytes) if payload_source == 'random' else None}, int(${scid}), int(${spi}), ${bypass}, ${control}, int(${vcid}), int(${vcid_counter}), int(${sdls_counter}))
+  make: soarr.data_creator(int(${mode}), ${data if payload_source == 'manual' else None}, ${int(data_length_bytes) if payload_source == 'random' else None}, int(${scid}), int(${spi}), int(${vcid}), int(${sdls_counter}))
 
 parameters:
 - id: mode
@@ -43,27 +43,8 @@ parameters:
   dtype: int
   default: 0
 
-- id: bypass
-  label: Bypass
-  dtype: bool
-  options: ['True', 'False']
-  option_labels: ['True', 'False']
-  default: 'False'
-
-- id: control
-  label: Control
-  dtype: bool
-  options: ['True', 'False']
-  option_labels: ['True', 'False']
-  default: 'False'
-
 - id: vcid
   label: VCID
-  dtype: int
-  default: 0
-
-- id: vcid_counter
-  label: VCID Counter
   dtype: int
   default: 0
 

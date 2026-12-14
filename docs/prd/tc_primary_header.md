@@ -25,8 +25,8 @@ account for those 2 bytes in `frame_length` without adding them itself
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `in` | input | PDU: `(metadata_dict . payload_u8vector)`. `vcid_counter` required (checked at the top level first, falling back to `telecommand.tc_header.vcid_counter` only if absent). `scid`/`vcid`/`bypass`/`control` optional, same dual-lookup rule. | `pmt.cons({vcid_counter: 9}, u8vector(payload))` |
-| `out` | output | PDU: `(metadata_dict . header‖payload_u8vector)`. `bypass`, `control`, `frame_length`, `vcid_counter` removed from metadata; `scid`/`vcid` kept (used by later blocks) and written into the metadata if defaulted. | `pmt.cons({scid: 0x155, vcid: 0x12}, u8vector([...5-byte header, ...payload]))` |
+| `in` | input | PDU: `(metadata_dict . payload_u8vector)`. Every key is optional: `scid`/`vcid` (checked at the top level first, falling back to `telecommand.tc_header` only if absent) and `frame_length` (top level only). | `pmt.cons({scid: 0x155, vcid: 4}, u8vector(payload))` |
+| `out` | output | PDU: `(metadata_dict . header‖payload_u8vector)`. `frame_length` removed from metadata; `scid`/`vcid` kept (used by later blocks) and written into the metadata if defaulted. | `pmt.cons({scid: 0x155, vcid: 0x12}, u8vector([...5-byte header, ...payload]))` |
 
 ## Parameters
 
@@ -38,28 +38,26 @@ account for those 2 bytes in `frame_length` without adding them itself
 
 ## Behavior / edge cases / current error handling
 
-**Field lookup** — `scid`, `vcid`, `bypass`, `control` each check
+**Type-B frames only** — every frame has Bypass Flag 1, Control Command
+Flag 0 (Type-BD) and frame sequence number 0, whatever the metadata says.
+SOARR uses no COP: nothing on board checks a frame sequence and nothing
+sends a lost frame again, so the link gives no delivery guarantee, and
+resending a command is up to the application. A frame sent twice is
+therefore bit-identical.
+
+**Field lookup** — `scid` and `vcid` each check
 `dict_msg[key]` first (via a shared `_lookup_with_fallback` helper),
 falling back to `telecommand.tc_header[key]` only if the top-level key is
-absent, defaulting to the constructor's value if neither is present (and,
-for `scid`/`vcid` specifically, the default is written back into the
-outgoing metadata for downstream blocks to use). `bypass`/`control`'s
-nested fallback checks `tc_header["bypass_flag"/"control_flag"]`
-specifically, **not** the unrenamed `"bypass"/"control"`, since that's
-the only nested key name this repo's real pipeline ever produces
-(`inject_db.py` renames `bypass`→`bypass_flag`, `control`→`control_flag`
-when nesting under `telecommand.tc_header`).
-
-`vcid_counter` (→ `frame_sequence_number`) is the one **required** field:
-same dual-lookup, but the message is dropped if it's absent everywhere —
-no default exists for it.
+absent, defaulting to the constructor's value if neither is present; the
+default is written back into the outgoing metadata for downstream blocks
+to use.
 
 `frame_length`: if present in metadata, used directly (dropped, logged,
 if present but not convertible to an integer); if absent, computed as
 `payload_length + 5 (header) - 1 (frame_length counts from byte 6) + 2
 (if is_crc_used)`.
 
-Every one of `scid`/`vcid`/`frame_length`/`frame_sequence_number` is then
+Every one of `scid`/`vcid`/`frame_length` is then
 explicitly validated against its field's bit width (dropped, logged, if
 out of range) — **not** silently masked/truncated at pack time. This
 matters for values that can come from caller-supplied metadata, not just
@@ -72,10 +70,9 @@ wrong, unlogged value instead of being rejected.
 [coding-standards.md](../coding-standards.md),
 [ADR-0003](../adr/0003-message-handler-error-policy.md)): every rejection
 logs at `error` (this TX-side block isn't in the raw-RF `warn` list).
-Field extraction (`_try_get_int`/`_try_get_bool`, built on one shared
-`_try_get` helper) logs at `error` when a value is *present but not
-convertible*, for every field this block reads
-(`scid`/`vcid`/`bypass`/`control`/`vcid_counter`/`frame_length`).
+Field extraction (`_try_get_int`) logs at `error` when a value is
+*present but not convertible*, for every field this block reads
+(`scid`/`vcid`/`frame_length`).
 The full body past the three input-shape checks — field extraction,
 validation, header packing, and the publish call — is wrapped in
 catch-log-drop.
@@ -91,7 +88,9 @@ docstring has real content, not `gr_modtool`'s unfilled placeholder.
 CCSDS 232.0-B-4 (TC Space Data Link Protocol) — this block builds the
 TFPH: `tfvn (2 bits) ‖ bypass (1) ‖ control (1) ‖ reserved (2) ‖ scid (10)
 ‖ vcid (6) ‖ frame_length (10) ‖ frame_sequence_number (8)` = 40 bits / 5
-bytes.
+bytes. 4.1.2.3 defines the Type-BD flags; 4.1.2.8 note 3 sets the sequence
+number of Type-B frames to zero; 2.2.2.3 states that Type-B service has no
+retransmission and expects a higher layer to provide it.
 
 ## Known issues / TODOs
 
@@ -101,7 +100,8 @@ None currently.
 
 - `python/soarr/tc/qa_tc_primary_header.py` — 10 test methods (`test_instance`
   + `test_001`–`test_009`): construction with CRC disabled,
-  rejection when `vcid_counter` is absent, constructor defaults used when
+  every frame Type-BD with sequence number 0 even if the metadata asks for
+  something else (`test_002`), constructor defaults used when
   `scid`/`vcid` are absent from metadata, PDU-provided fields taking
   priority over defaults (checked against every header field, including
   `frame_length`'s CRC-inclusive computation), `frame_length` excluding
@@ -122,7 +122,7 @@ None currently.
   — runs one `data_creator` PDU through the real, wired `inject_db`/
   `db_client` and SDLS/TC handlers, so this block receives metadata in
   the nested shape the pipeline actually produces, and checks that its
-  nested `scid`, `vcid` and required `vcid_counter` reach the wire correctly.
+  nested `scid` and `vcid` reach the wire correctly.
 - `python/soarr/tests/qa_tx_chain.py::test_014_frame_length_matches_real_crc_append_output`
   — on the same real-chain frame, checks that `frame_length` equals the
   frame's total length minus one, with the real `digital.crc_append`'s

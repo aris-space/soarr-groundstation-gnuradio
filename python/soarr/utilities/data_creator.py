@@ -26,7 +26,7 @@ class data_creator(gr.basic_block):
     Example:
         data=0x00010203, data_length_bytes=4 -> 00 01 02 03
     """
-    def __init__(self, mode=0, data:int|None=None, data_length_bytes:int|None=None, scid=0, spi=0, bypass=False, control=False, vcid=0, vcid_counter=0, sdls_counter=0):
+    def __init__(self, mode=0, data:int|None=None, data_length_bytes:int|None=None, scid=0, spi=0, vcid=0, sdls_counter=0):
         """
         Args:
             mode (int): only 0 is implemented.
@@ -39,8 +39,7 @@ class data_creator(gr.basic_block):
                 data is an int (pad width); must match data's actual
                 length if data is bytes/bytearray/array-like.
             scid, spi (int): written into the output metadata.
-            bypass, control (bool): written into the output metadata.
-            vcid, vcid_counter, sdls_counter (int): written into the
+            vcid, sdls_counter (int): written into the
                 output metadata.
 
         Raises:
@@ -58,10 +57,7 @@ class data_creator(gr.basic_block):
         self.data_length_bytes = data_length_bytes
         self.scid = scid
         self.spi = spi
-        self.vcid_counter = vcid_counter
         self.sdls_counter = sdls_counter
-        self.bypass = bypass
-        self.control = control
         self.vcid = vcid
 
         if self.data is None and self.data_length_bytes is None:
@@ -134,8 +130,7 @@ class data_creator(gr.basic_block):
             msg (pmt_any): ignored; content is never inspected.
 
         Returns: None. Publishes a PDU with metadata dict
-            (telecommand.tc_header.{scid,bypass_flag,control_flag,vcid,
-            vcid_counter}, sdls.security_header.{spi,security_param_index,
+            (telecommand.tc_header.{scid,vcid}, sdls.security_header.{spi,security_param_index,
             sdls_counter}) and the configured/generated payload, on "out" -
             unless building or publishing fails, in which case the
             failure is caught, logged, and nothing is published.
@@ -147,10 +142,7 @@ class data_creator(gr.basic_block):
             telecommand = pmt.make_dict()
             tc_header = pmt.make_dict()
             tc_header = pmt.dict_add(tc_header, pmt.intern("scid"), pmt.from_long(self.scid))
-            tc_header = pmt.dict_add(tc_header, pmt.intern("bypass_flag"), pmt.from_bool(self.bypass))
-            tc_header = pmt.dict_add(tc_header, pmt.intern("control_flag"), pmt.from_bool(self.control))
             tc_header = pmt.dict_add(tc_header, pmt.intern("vcid"), pmt.from_long(self.vcid))
-            tc_header = pmt.dict_add(tc_header, pmt.intern("vcid_counter"), pmt.from_long(self.vcid_counter))
             telecommand = pmt.dict_add(telecommand, pmt.intern("tc_header"), tc_header)
             msg_dict = pmt.dict_add(msg_dict, pmt.intern("telecommand"), telecommand)
 

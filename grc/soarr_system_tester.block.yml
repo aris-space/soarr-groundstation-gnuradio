@@ -47,7 +47,7 @@ outputs:
   optional: 0
 
 documentation: |-
-  Measures bit error rate, message error rate and lost packets in a loopback test, by comparing sent and received payloads. Packets are matched by the vcid_counter in the telecommand.tc_header metadata.
+  Measures bit error rate, message error rate and lost packets in a loopback test, by comparing sent and received payloads. Packets are matched by the sdls_counter in the sdls.security_header metadata.
 
   Ports:
   - start: any message starts a new test packet.

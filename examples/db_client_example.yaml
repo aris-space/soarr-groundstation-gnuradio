@@ -20,7 +20,6 @@ entries:
     encryption_key: "00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF"
     authentication_key: "FFEEDDCCBBAA99887766554433221100FFEEDDCCBBAA99887766554433221100"
     sdls_counter: 0
-    vcid_counter: 0
     key_state:
       enc: active
       auth: active
@@ -32,7 +31,6 @@ entries:
     encryption_key: "11223344556677889900AABBCCDDEEFF11223344556677889900AABBCCDDEEFF"
     authentication_key: "00FFEEDDCCBBAA99887766554433221100FFEEDDCCBBAA998877665544332211"
     sdls_counter: 120
-    vcid_counter: 44
     key_state:
       enc: active
       auth: active

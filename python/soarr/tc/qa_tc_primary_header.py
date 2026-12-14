@@ -65,24 +65,32 @@ class qa_tc_primary_header(gr_unittest.TestCase):
         instance = tc_primary_header(scid=0x155, vcid=0x12, is_crc_used=False)
         self.assertIsNotNone(instance)
 
-    def test_002_missing_vcid_counter_emits_no_output(self):
-        meta = pmt.make_dict()
-        payload = pmt.init_u8vector(3, [1, 2, 3])
-        msg = pmt.cons(meta, payload)
+    # Every frame is Type-BD with sequence number 0 (CCSDS 232.0-B-4,
+    # 4.1.2.3, 4.1.2.8 note 3), also when the metadata asks for something
+    # else. SCID 0x155, VCID 0x12, 5 + 3 + 2 bytes: length field 9.
+    def test_002_every_frame_is_type_b_with_sequence_number_0(self):
+        tc_header = pmt.dict_add(pmt.make_dict(), pmt.intern("bypass_flag"), pmt.from_bool(False))
+        tc_header = pmt.dict_add(tc_header, pmt.intern("control_flag"), pmt.from_bool(True))
+        tc_header = pmt.dict_add(tc_header, pmt.intern("vcid_counter"), pmt.from_long(7))
+        nested = pmt.dict_add(pmt.make_dict(), pmt.intern("telecommand"),
+                              pmt.dict_add(pmt.make_dict(), pmt.intern("tc_header"), tc_header))
+        top_level = pmt.dict_add(pmt.make_dict(), pmt.intern("bypass"), pmt.from_bool(False))
+        top_level = pmt.dict_add(top_level, pmt.intern("vcid_counter"), pmt.from_long(7))
 
         original_pub = self._capture_pub()
         try:
-            self.block.build_header(msg)
+            for meta in (pmt.make_dict(), nested, top_level):
+                self.block.build_header(pmt.cons(meta, pmt.init_u8vector(3, [1, 2, 3])))
         finally:
             self._restore_pub(original_pub)
 
-        self.assertEqual(len(self.published), 0)
+        frames = [bytes(pmt.u8vector_elements(pmt.cdr(msg))) for _, msg in self.published]
+        self.assertEqual(frames, [bytes.fromhex("2155480900010203")] * 3)
 
     def test_003_defaults_used_when_scid_vcid_missing(self):
         # If PDU metadata has no SCID/VCID, constructor defaults must be used.
         payload_bytes = bytes([0x10, 0x20, 0x30, 0x40])
         meta = pmt.make_dict()
-        meta = pmt.dict_add(meta, pmt.intern("vcid_counter"), pmt.from_long(0x2A))
         msg = pmt.cons(meta, pmt.init_u8vector(len(payload_bytes), list(payload_bytes)))
 
         original_pub = self._capture_pub()
@@ -100,16 +108,12 @@ class qa_tc_primary_header(gr_unittest.TestCase):
 
         self.assertEqual(fields["scid"], 0x155)
         self.assertEqual(fields["vcid"], 0x12)
-        self.assertEqual(fields["frame_sequence_number"], 0x2A)
 
     def test_004_header_build_with_pdu_fields(self):
-        # Header build should prioritize PDU-provided SCID/VCID/flags/sequence.
+        # Header build should prioritize PDU-provided SCID/VCID.
         meta = pmt.make_dict()
         meta = pmt.dict_add(meta, pmt.intern("scid"), pmt.from_long(0x2AB))
         meta = pmt.dict_add(meta, pmt.intern("vcid"), pmt.from_long(0x2E))
-        meta = pmt.dict_add(meta, pmt.intern("bypass"), pmt.from_bool(True))
-        meta = pmt.dict_add(meta, pmt.intern("control"), pmt.from_bool(False))
-        meta = pmt.dict_add(meta, pmt.intern("vcid_counter"), pmt.from_long(0x7F))
 
         payload_bytes = bytes([0xAA, 0xBB, 0xCC])
         msg = pmt.cons(meta, pmt.init_u8vector(len(payload_bytes), list(payload_bytes)))
@@ -134,7 +138,7 @@ class qa_tc_primary_header(gr_unittest.TestCase):
         self.assertEqual(fields["reserved"], 0)
         self.assertEqual(fields["scid"], 0x2AB)
         self.assertEqual(fields["vcid"], 0x2E)
-        self.assertEqual(fields["frame_sequence_number"], 0x7F)
+        self.assertEqual(fields["frame_sequence_number"], 0)
         self.assertEqual(fields["frame_length"], len(payload_bytes) + 5 - 1 + self.CRC_BYTES)
 
     def test_005_frame_length_without_crc_flag(self):
@@ -150,7 +154,6 @@ class qa_tc_primary_header(gr_unittest.TestCase):
         block.message_port_pub = _capture
         try:
             meta = pmt.make_dict()
-            meta = pmt.dict_add(meta, pmt.intern("vcid_counter"), pmt.from_long(0x3C))
             payload_bytes = bytes([0xAA, 0xBB, 0xCC])
             msg = pmt.cons(meta, pmt.init_u8vector(len(payload_bytes), list(payload_bytes)))
             block.build_header(msg)
@@ -182,7 +185,6 @@ class qa_tc_primary_header(gr_unittest.TestCase):
     # leaving frame_length as None and crashing later on `None & mask`.
     def test_007_unconvertible_frame_length_is_dropped_not_raised(self):
         meta = pmt.make_dict()
-        meta = pmt.dict_add(meta, pmt.intern("vcid_counter"), pmt.from_long(1))
         meta = pmt.dict_add(meta, pmt.intern("frame_length"), pmt.intern("not-an-int"))
         payload = pmt.init_u8vector(2, [1, 2])
         msg = pmt.cons(meta, payload)
@@ -200,7 +202,6 @@ class qa_tc_primary_header(gr_unittest.TestCase):
     # dropped - not left to raise out of the real message handler.
     def test_008_internal_build_failure_is_dropped_not_raised(self):
         meta = pmt.make_dict()
-        meta = pmt.dict_add(meta, pmt.intern("vcid_counter"), pmt.from_long(1))
         payload = pmt.init_u8vector(2, [1, 2])
         msg = pmt.cons(meta, payload)
 
@@ -234,7 +235,6 @@ class qa_tc_primary_header(gr_unittest.TestCase):
             # field's 1023 max - would previously wrap to 0 via masking.
             payload_bytes = bytes(1020)
             meta = pmt.make_dict()
-            meta = pmt.dict_add(meta, pmt.intern("vcid_counter"), pmt.from_long(1))
             msg = pmt.cons(meta, pmt.init_u8vector(len(payload_bytes), list(payload_bytes)))
             block.build_header(msg)
         finally:

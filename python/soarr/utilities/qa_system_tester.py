@@ -44,13 +44,10 @@ class qa_system_tester(gr_unittest.TestCase):
     def _restore_port(self, block, original_pub):
         block.message_port_pub = original_pub
 
-    def _make_pdu(self, payload_bytes, vcid_counter=0):
-        tc_header = pmt.make_dict()
-        tc_header = pmt.dict_add(tc_header, pmt.intern("vcid_counter"), pmt.from_long(vcid_counter))
-        telecommand = pmt.make_dict()
-        telecommand = pmt.dict_add(telecommand, pmt.intern("tc_header"), tc_header)
-        meta = pmt.make_dict()
-        meta = pmt.dict_add(meta, pmt.intern("telecommand"), telecommand)
+    def _make_pdu(self, payload_bytes, sdls_counter=0):
+        header = pmt.dict_add(pmt.make_dict(), pmt.intern("sdls_counter"), pmt.from_uint64(sdls_counter))
+        sdls = pmt.dict_add(pmt.make_dict(), pmt.intern("security_header"), header)
+        meta = pmt.dict_add(pmt.make_dict(), pmt.intern("sdls"), sdls)
         return pmt.cons(meta, pmt.init_u8vector(len(payload_bytes), list(payload_bytes)))
 
     def test_instance(self):
@@ -76,8 +73,8 @@ class qa_system_tester(gr_unittest.TestCase):
         self.assertTrue(pmt.dict_has_key(trigger_meta, pmt.intern("packet_id")))
 
         payload = bytes([0x10, 0x20, 0x30, 0x40])
-        instance.handle_original(self._make_pdu(payload, vcid_counter=0))
-        instance.handle_received(self._make_pdu(payload, vcid_counter=0))
+        instance.handle_original(self._make_pdu(payload, sdls_counter=0))
+        instance.handle_received(self._make_pdu(payload, sdls_counter=0))
 
         stats = instance.get_stats()
         self.assertEqual(stats["generated_packets"], 1)
@@ -93,8 +90,8 @@ class qa_system_tester(gr_unittest.TestCase):
         reference = bytes([0x00, 0xFF])
         received = bytes([0x01, 0xFF])
 
-        instance.handle_original(self._make_pdu(reference, vcid_counter=0))
-        instance.handle_received(self._make_pdu(received, vcid_counter=0))
+        instance.handle_original(self._make_pdu(reference, sdls_counter=0))
+        instance.handle_received(self._make_pdu(received, sdls_counter=0))
 
         stats = instance.get_stats()
         self.assertEqual(stats["received_packets"], 1)
@@ -124,7 +121,7 @@ class qa_system_tester(gr_unittest.TestCase):
         instance = system_tester(timeout_s=1.0, stats_path=None)
         instance.handle_start(pmt.PMT_NIL)
         payload = bytes([1, 2, 3])
-        instance.handle_original(self._make_pdu(payload, vcid_counter=0))
+        instance.handle_original(self._make_pdu(payload, sdls_counter=0))
 
         def _raise_on_save():
             raise OSError("forced save failure")
@@ -133,7 +130,7 @@ class qa_system_tester(gr_unittest.TestCase):
 
         # Should not raise, even though _finalize_entry's _update_stats
         # call will hit the forced failure.
-        instance.handle_received(self._make_pdu(payload, vcid_counter=0))
+        instance.handle_received(self._make_pdu(payload, sdls_counter=0))
 
     def test_005_trigger_publish_failure_does_not_crash_handle_start(self):
         instance = system_tester(timeout_s=1.0, stats_path=None)
@@ -152,9 +149,9 @@ class qa_system_tester(gr_unittest.TestCase):
         instance = system_tester(timeout_s=0, stats_path=None)
         instance.handle_start(pmt.PMT_NIL)
         payload = bytes([1, 2, 3])
-        instance.handle_original(self._make_pdu(payload, vcid_counter=0))
-        instance.handle_received(self._make_pdu(payload, vcid_counter=0))
-        instance.handle_received(self._make_pdu(bytes([0xFF, 2, 3]), vcid_counter=0))
+        instance.handle_original(self._make_pdu(payload, sdls_counter=0))
+        instance.handle_received(self._make_pdu(payload, sdls_counter=0))
+        instance.handle_received(self._make_pdu(bytes([0xFF, 2, 3]), sdls_counter=0))
 
         stats = instance.get_stats()
         self.assertEqual(stats["received_packets"], 1)
@@ -167,9 +164,9 @@ class qa_system_tester(gr_unittest.TestCase):
         instance = system_tester(timeout_s=0, stats_path=None)
         instance.handle_start(pmt.PMT_NIL)
         payload = bytes([1, 2, 3])
-        instance.handle_original(self._make_pdu(payload, vcid_counter=0))
+        instance.handle_original(self._make_pdu(payload, sdls_counter=0))
         instance._timeout_entry(instance._entries[0])
-        instance.handle_received(self._make_pdu(payload, vcid_counter=0))
+        instance.handle_received(self._make_pdu(payload, sdls_counter=0))
 
         stats = instance.get_stats()
         self.assertEqual(stats["lost_packets"], 1)
@@ -179,7 +176,7 @@ class qa_system_tester(gr_unittest.TestCase):
     # completes the packet, so its timeout doesn't count it lost again.
     def test_008_unreferenced_received_is_lost_once(self):
         instance = system_tester(timeout_s=0, stats_path=None)
-        instance.handle_received(self._make_pdu(bytes([1, 2, 3]), vcid_counter=5))
+        instance.handle_received(self._make_pdu(bytes([1, 2, 3]), sdls_counter=5))
         instance._timeout_entry(instance._entries[5])
 
         stats = instance.get_stats()
@@ -190,8 +187,8 @@ class qa_system_tester(gr_unittest.TestCase):
     def test_009_transmitted_is_reference_without_original(self):
         instance = system_tester(timeout_s=0, stats_path=None)
         payload = bytes([1, 2, 3])
-        instance.handle_transmitted(self._make_pdu(payload, vcid_counter=0))
-        instance.handle_received(self._make_pdu(payload, vcid_counter=0))
+        instance.handle_transmitted(self._make_pdu(payload, sdls_counter=0))
+        instance.handle_received(self._make_pdu(payload, sdls_counter=0))
 
         stats = instance.get_stats()
         self.assertEqual(stats["transmitted_packets"], 1)
@@ -200,9 +197,9 @@ class qa_system_tester(gr_unittest.TestCase):
 
         # With both present, original wins: received matches original,
         # not the differing transmitted payload.
-        instance.handle_original(self._make_pdu(payload, vcid_counter=1))
-        instance.handle_transmitted(self._make_pdu(bytes([9, 9, 9]), vcid_counter=1))
-        instance.handle_received(self._make_pdu(payload, vcid_counter=1))
+        instance.handle_original(self._make_pdu(payload, sdls_counter=1))
+        instance.handle_transmitted(self._make_pdu(bytes([9, 9, 9]), sdls_counter=1))
+        instance.handle_received(self._make_pdu(payload, sdls_counter=1))
 
         stats = instance.get_stats()
         self.assertEqual(stats["received_packets"], 2)
@@ -259,8 +256,8 @@ class qa_system_tester(gr_unittest.TestCase):
             stats_path = os.path.join(tmp_dir, "run", "stats.json")
             instance = system_tester(timeout_s=0, stats_path=stats_path)
             instance.handle_start(pmt.PMT_NIL)
-            instance.handle_original(self._make_pdu(bytes([0x00, 0xFF]), vcid_counter=0))
-            instance.handle_received(self._make_pdu(bytes([0x01, 0xFF]), vcid_counter=0))
+            instance.handle_original(self._make_pdu(bytes([0x00, 0xFF]), sdls_counter=0))
+            instance.handle_received(self._make_pdu(bytes([0x01, 0xFF]), sdls_counter=0))
 
             with open(stats_path, encoding="utf-8") as stats_file:
                 saved = json.load(stats_file)
@@ -271,29 +268,29 @@ class qa_system_tester(gr_unittest.TestCase):
         self.assertEqual(saved["compared_bits"], 16)
         self.assertAlmostEqual(saved["bit_error_rate"], 1 / 16)
 
-    def _run_packet(self, instance, vcid_counter, payload=bytes([1, 2, 3])):
+    def _run_packet(self, instance, sdls_counter, payload=bytes([1, 2, 3])):
         instance.handle_start(pmt.PMT_NIL)
-        instance.handle_original(self._make_pdu(payload, vcid_counter=vcid_counter))
-        instance.handle_received(self._make_pdu(payload, vcid_counter=vcid_counter))
+        instance.handle_original(self._make_pdu(payload, sdls_counter=sdls_counter))
+        instance.handle_received(self._make_pdu(payload, sdls_counter=sdls_counter))
 
-    # A start is paired with its packet's vcid_counter whatever value
+    # A start is paired with its packet's sdls_counter whatever value
     # db_client starts counting from, not only when it starts at 0.
-    def test_014_start_pairs_with_any_first_vcid_counter(self):
+    def test_014_start_pairs_with_any_first_sdls_counter(self):
         instance = system_tester(mode=WAITING_TRIGGER_MODE, timeout_s=0, stats_path=None)
-        self._run_packet(instance, vcid_counter=7)
-        self._run_packet(instance, vcid_counter=8)
+        self._run_packet(instance, sdls_counter=7)
+        self._run_packet(instance, sdls_counter=8)
 
         stats = instance.get_stats()
         self.assertEqual(stats["generated_packets"], 2)
         self.assertEqual(stats["received_packets"], 2)
         self.assertEqual(stats["ignored_starts"], 0)
 
-    # vcid_counter wraps 255 -> 0: the packet reusing vcid_counter 0 is a
-    # new packet, not a duplicate of the first one.
-    def test_015_vcid_counter_wrap_starts_a_new_packet(self):
+    # A Key Database that starts its counter again reuses the values: the
+    # packet is a new one, not a duplicate of the first.
+    def test_015_restarted_counter_starts_a_new_packet(self):
         instance = system_tester(repetitions=0, mode=WAITING_TRIGGER_MODE, timeout_s=0, stats_path=None)
         for n in range(257):
-            self._run_packet(instance, vcid_counter=n % 256)
+            self._run_packet(instance, sdls_counter=n % 256)
 
         stats = instance.get_stats()
         self.assertEqual(stats["generated_packets"], 257)
@@ -302,11 +299,11 @@ class qa_system_tester(gr_unittest.TestCase):
         self.assertEqual(stats["lost_packets"], 0)
 
     # The timeout timer follows its entry when a packet claims the start
-    # and re-keys it by vcid_counter.
+    # and re-keys it by sdls_counter.
     def test_016_timer_fires_after_start_is_claimed(self):
         instance = system_tester(timeout_s=0.05, stats_path=None)
         instance.handle_start(pmt.PMT_NIL)
-        instance.handle_original(self._make_pdu(bytes([1, 2, 3]), vcid_counter=9))
+        instance.handle_original(self._make_pdu(bytes([1, 2, 3]), sdls_counter=9))
 
         for _ in range(100):
             if instance.get_stats()["lost_packets"]:
@@ -323,7 +320,7 @@ class qa_system_tester(gr_unittest.TestCase):
         instance = system_tester(mode=AUTOMATIC_MODE, timeout_s=0, stats_path=None)
         instance.handle_start(pmt.PMT_NIL)
         instance._timeout_entry(instance._unclaimed_starts[0])
-        self._run_packet(instance, vcid_counter=3)
+        self._run_packet(instance, sdls_counter=3)
 
         stats = instance.get_stats()
         self.assertEqual(stats["generated_packets"], 2)

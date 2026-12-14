@@ -30,10 +30,8 @@ class qa_key_database(gr_unittest.TestCase):
         """Metadata in the nested shape data_creator (TX) or ccsds_reader
         (RX, with the frame's counter) produces."""
         tc = pmt.make_dict()
-        for key, value in (("scid", 341), ("vcid", 0x12), ("vcid_counter", 7)):
+        for key, value in (("scid", 341), ("vcid", 0x12)):
             tc = pmt.dict_add(tc, pmt.intern(key), pmt.from_long(value))
-        tc = pmt.dict_add(tc, pmt.intern("bypass_flag"), pmt.from_bool(False))
-        tc = pmt.dict_add(tc, pmt.intern("control_flag"), pmt.from_bool(False))
         header = pmt.dict_add(pmt.make_dict(), pmt.intern("spi"), pmt.from_long(spi))
         if sdls_counter is not None:
             header = pmt.dict_add(header, pmt.intern("sdls_counter"), pmt.from_long(sdls_counter))

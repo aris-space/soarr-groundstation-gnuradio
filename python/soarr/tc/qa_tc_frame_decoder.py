@@ -46,11 +46,10 @@ def _wait(sink, count, timeout_s=3.0):
 
 class qa_tc_frame_decoder(gr_unittest.TestCase):
 
-    def _encode(self, data, vcid_counter=0):
+    def _encode(self, data):
         """The TC Frame Encoder's CLTU for a data field."""
         tb = gr.top_block()
-        meta = pmt.dict_add(pmt.make_dict(), pmt.intern("vcid_counter"), pmt.from_long(vcid_counter))
-        source = blocks.message_strobe(pmt.cons(meta, pmt.init_u8vector(len(data), list(data))), 50)
+        source = blocks.message_strobe(pmt.cons(pmt.make_dict(), pmt.init_u8vector(len(data), list(data))), 50)
         encoder = tc_frame_encoder(scid=SCID, vcid=VCID)
         sink = blocks.message_debug()
         tb.msg_connect((source, "strobe"), (encoder, "in"))
@@ -81,18 +80,19 @@ class qa_tc_frame_decoder(gr_unittest.TestCase):
 
     def test_001_round_trip_without_sdls(self):
         data = bytes(range(30))
-        out = self._decode([self._encode(data, vcid_counter=9)], 1, sdls_mode=0, encapsulation_used=False)[0]
+        out = self._decode([self._encode(data)], 1, sdls_mode=0, encapsulation_used=False)[0]
         self.assertEqual(self._payload(out), data)
         tc_header = pmt.dict_ref(pmt.dict_ref(pmt.car(out), pmt.intern("telecommand"), pmt.PMT_NIL),
                                  pmt.intern("tc_header"), pmt.PMT_NIL)
         self.assertEqual(pmt.to_long(pmt.dict_ref(tc_header, pmt.intern("scid"), pmt.PMT_NIL)), SCID)
-        self.assertEqual(pmt.to_long(pmt.dict_ref(tc_header, pmt.intern("vcid_counter"), pmt.PMT_NIL)), 9)
+        self.assertEqual(pmt.to_long(pmt.dict_ref(tc_header, pmt.intern("bypass_flag"), pmt.PMT_NIL)), 1)
+        self.assertEqual(pmt.to_long(pmt.dict_ref(tc_header, pmt.intern("fsn"), pmt.PMT_NIL)), 0)
 
     # Only crc_check's ok output is wired: a frame whose FECF is wrong but
     # whose codewords are fine reaches the CRC check and stops there.
     def test_002_frame_with_wrong_fecf_is_dropped(self):
         data = bytes(range(10))
-        frame = _tc_header(len(data), fsn=1) + data
+        frame = _tc_header(len(data)) + data
         bad = frame + (_crc16_ccitt_false(frame) ^ 0x0001).to_bytes(2, "big")
         good_data = bytes(range(10, 20))
         outputs = self._decode([_cltu(bad), self._encode(good_data)], 3, sdls_mode=0, encapsulation_used=False)
@@ -106,10 +106,8 @@ class qa_tc_frame_decoder(gr_unittest.TestCase):
         payload = bytes([0xDE, 0xAD, 0xBE, 0xEF, 0x42])
 
         tc = pmt.make_dict()
-        for key, value in (("scid", SCID), ("vcid", VCID), ("vcid_counter", 0)):
+        for key, value in (("scid", SCID), ("vcid", VCID)):
             tc = pmt.dict_add(tc, pmt.intern(key), pmt.from_long(value))
-        tc = pmt.dict_add(tc, pmt.intern("bypass_flag"), pmt.from_bool(False))
-        tc = pmt.dict_add(tc, pmt.intern("control_flag"), pmt.from_bool(False))
         header = pmt.dict_add(pmt.make_dict(), pmt.intern("spi"), pmt.from_long(1))
         meta = pmt.dict_add(pmt.make_dict(), pmt.intern("telecommand"), pmt.dict_add(pmt.make_dict(), pmt.intern("tc_header"), tc))
         meta = pmt.dict_add(meta, pmt.intern("sdls"), pmt.dict_add(pmt.make_dict(), pmt.intern("security_header"), header))

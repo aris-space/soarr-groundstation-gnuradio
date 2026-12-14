@@ -76,9 +76,9 @@ db_client_example.yaml
 
 Example key/counter database for the Key Database's local-file mode.
 It answers each lookup (keyed by SCID and SPI) with the matching entry's
-VCID, encryption key, authentication key, SDLS counter, and VCID counter.
-A Key Database with role TX puts those counters into each frame; one with
-role RX keeps the counters read from the frame.
+VCID, encryption key, authentication key, and SDLS counter. A Key Database
+with role TX puts that counter into each frame; one with role RX keeps the
+counter read from the frame.
 
 To use it in GNU Radio Companion, set the Key Database block's parameters
 to (the same in the separate Key Store block: type = 1, yaml_path):
@@ -92,7 +92,6 @@ Each entry needs SCID and SPI; the other fields are:
     encryption_key      AES-256 key for sdls_encryption, 64 hex characters
     authentication_key  AES-256 key for sdls_authentication, 64 hex characters
     sdls_counter        starting SDLS counter (the IV sent in the SDLS header)
-    vcid_counter        starting frame sequence number for the virtual channel
     key_state           enc and auth: "active" or "inactive" (active if left
                         out); an inactive key is not handed out, so the SDLS
                         step that needs it drops the frame

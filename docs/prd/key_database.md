@@ -28,20 +28,20 @@ below doesn't cover (e.g. custom dummy keys, or a separately placed store).
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `in` | input | PDU as `inject_db` takes it: metadata with `scid`/`spi` and, optionally, `bypass`/`control`, top level or nested (see [inject_db.md](inject_db.md)). | `pmt.cons({telecommand: {tc_header: {scid: 341, …}}, sdls: {security_header: {spi: 1}}}, u8vector(payload))` |
-| `out` | output | The same PDU with the entry's `crypt_key`/`auth_key`, `vcid` and counters merged in (TX: the store's counters; RX: the frame's kept). | `pmt.cons({…, crypt_key: "0011…", auth_key: "FFEE…"}, u8vector(payload))` |
+| `in` | input | PDU as `inject_db` takes it: metadata with `scid`/`spi`, top level or nested (see [inject_db.md](inject_db.md)). | `pmt.cons({telecommand: {tc_header: {scid: 341, …}}, sdls: {security_header: {spi: 1}}}, u8vector(payload))` |
+| `out` | output | The same PDU with the entry's `crypt_key`/`auth_key`, `vcid` and SDLS counter merged in (TX: the store's counter; RX: the frame's kept). | `pmt.cons({…, crypt_key: "0011…", auth_key: "FFEE…"}, u8vector(payload))` |
 
 ## Parameters
 
 | Name | Type | Default | Notes |
 |---|---|---|---|
-| `role` | str | `"tx"` | `"tx"` or `"rx"`, passed to `inject_db` (who owns the counters; RX lookups don't count, see [db_client.md](db_client.md)). Anything else raises `ValueError`. |
+| `role` | str | `"tx"` | `"tx"` or `"rx"`, passed to `inject_db` (who owns the SDLS counter; RX lookups don't count, see [db_client.md](db_client.md)). Anything else raises `ValueError`. |
 | `db_type` | int | `0` | `0` = dummy entry with the built-in test keys, `1` = YAML file. The remote database (`db_client` type `2`) isn't implemented and isn't offered; any other value raises `ValueError`. |
 | `yaml_path` | str | `""` | The YAML file for `db_type=1` (see `examples/db_client_example.yaml`). |
 | `auto_reset_counters` | bool | `False` | Dummy entry only: restart the SDLS counter after its maximum, for long test runs. `db_client` refuses it with anything but the test keys. |
 | `scid`, `spi`, `vcid` | int | `0x155`, `1`, `0x12` | The dummy entry's SCID, SPI and VCID. |
 
-Everything else keeps `db_client`'s default: the test keys, counters
+Everything else keeps `db_client`'s default: the test keys, the counter
 starting at `0`, active key states, `forward_body`, and the unused remote
 IP/port. Real keys come from a YAML file, not from block parameters.
 

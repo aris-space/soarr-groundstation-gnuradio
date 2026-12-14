@@ -18,8 +18,6 @@ try:
 except ImportError:
     yaml = None
 
-VCID_COUNTER_MAX = 0xFF
-
 # Built-in dummy-mode keys. They are public (in this repo), so they protect
 # nothing - which is what makes them the only keys auto_reset_counters may
 # reuse (key, counter) pairs under.
@@ -54,7 +52,6 @@ class db_client(gr.basic_block):
         crypt_key: str = TEST_CRYPT_KEY,
         auth_key: str = TEST_AUTH_KEY,
         sdls_counter: int = 0,
-        vcid_counter: int = 0,
         key_state_enc: str = "active",
         key_state_auth: str = "active",
     ):
@@ -70,15 +67,13 @@ class db_client(gr.basic_block):
             auto_reset_counters (bool): type=0 only - if True,
                 sdls_counter resets to 0 after its max value is served,
                 reusing AES-CTR counters. Only allowed with the built-in
-                test keys (TEST_CRYPT_KEY/TEST_AUTH_KEY). vcid_counter
-                always wraps 255 -> 0, independent of this flag.
+                test keys (TEST_CRYPT_KEY/TEST_AUTH_KEY).
             scid (int): dummy-mode entry's SCID.
             spi (int): dummy-mode entry's SPI.
             vcid (int): dummy-mode entry's VCID.
             crypt_key (str): dummy-mode entry's encryption key (hex string).
             auth_key (str): dummy-mode entry's authentication key (hex string).
             sdls_counter (int): dummy-mode entry's initial SDLS counter.
-            vcid_counter (int): dummy-mode entry's initial VCID counter.
             key_state_enc (str): dummy-mode entry's encryption key state,
                 "active" or "inactive" (any case).
             key_state_auth (str): dummy-mode entry's authentication key
@@ -119,7 +114,6 @@ class db_client(gr.basic_block):
         self.dummy_crypt_key = str(crypt_key)
         self.dummy_auth_key = str(auth_key)
         self.dummy_sdls_counter = self._to_int(sdls_counter, default=0)
-        self.dummy_vcid_counter = self._to_int(vcid_counter, default=0)
         self.dummy_key_state_enc = self._key_state(key_state_enc)
         self.dummy_key_state_auth = self._key_state(key_state_auth)
         if self.dummy_key_state_enc is None or self.dummy_key_state_auth is None:
@@ -174,7 +168,6 @@ class db_client(gr.basic_block):
         scid = self.dummy_scid
         spi = self.dummy_spi
         sdls_counter = max(0, min(self.dummy_sdls_counter, SDLS_COUNTER_MAX))
-        vcid_counter = max(0, min(self.dummy_vcid_counter, VCID_COUNTER_MAX))
 
         return {
             str(scid): {
@@ -185,7 +178,6 @@ class db_client(gr.basic_block):
                     "crypt_key": self.dummy_crypt_key,
                     "auth_key": self.dummy_auth_key,
                     "sdls_counter": sdls_counter,
-                    "vcid_counter": vcid_counter,
                     "key_state": {
                         "enc": self.dummy_key_state_enc,
                         "auth": self.dummy_key_state_auth,
@@ -221,7 +213,6 @@ class db_client(gr.basic_block):
             "crypt_key": str(item.get("crypt_key", item.get("encryption_key", ""))),
             "auth_key": str(item.get("auth_key", item.get("authentication_key", ""))),
             "sdls_counter": self._to_int(item.get("sdls_counter"), default=0),
-            "vcid_counter": self._to_int(item.get("vcid_counter"), default=0),
             "key_state": key_state,
         }
 
@@ -330,33 +321,6 @@ class db_client(gr.basic_block):
             return False
         return default
 
-    def _pmt_dict_get_bool(self, meta, key, default=None):
-        """
-        Args:
-            meta (pmt_dict): dict to read key from.
-            key (str): metadata key to extract.
-            default: value returned if meta isn't a dict, key is
-                absent/nil, or the value isn't convertible to bool.
-
-        Returns:
-            bool | default: the resolved boolean, or default.
-        """
-        if not pmt.is_dict(meta):
-            return default
-
-        pmt_key = pmt.intern(key)
-        if not pmt.dict_has_key(meta, pmt_key):
-            return default
-
-        value = pmt.dict_ref(meta, pmt_key, pmt.PMT_NIL)
-        if pmt.eqv(value, pmt.PMT_NIL):
-            return default
-
-        try:
-            return pmt.to_bool(value)
-        except Exception:
-            return default
-
     def _pmt_dict_get_int(self, meta, key, default=None):
         """
         Args:
@@ -447,30 +411,6 @@ class db_client(gr.basic_block):
 
         return scid, spi
 
-    def _resolve_bypass_control(self, meta):
-        """
-        Args:
-            meta (pmt_dict): top-level query metadata dict.
-
-        Returns:
-            tuple[bool, bool]: bypass and control, each resolved
-                independently - top-level first, falling back to
-                `telecommand.tc_header.<key>` (defaulting to False if
-                absent there too) only if that specific key is absent
-                at the top level.
-        """
-        tc_header = self._resolve_nested(meta, ["telecommand", "tc_header"])
-
-        bypass = self._pmt_dict_get_bool(meta, "bypass", None)
-        if bypass is None:
-            bypass = self._pmt_dict_get_bool(tc_header, "bypass", False)
-
-        control = self._pmt_dict_get_bool(meta, "control", None)
-        if control is None:
-            control = self._pmt_dict_get_bool(tc_header, "control", False)
-
-        return bypass, control
-
     def _entry_from_scid_spi(self, meta):
         """
         Args:
@@ -541,18 +481,16 @@ class db_client(gr.basic_block):
         Args:
             msg (pmt_pair): PDU with metadata dict and any payload.
                 Metadata must resolve `scid`/`spi` to a known DB entry
-                (see _resolve_scid_spi); `bypass`/`control` are optional,
-                echoed back from the query if present (see
-                _resolve_bypass_control). `db_role` (symbol, optional):
-                "rx" serves the entry without advancing its counters
+                (see _resolve_scid_spi). `db_role` (symbol, optional):
+                "rx" serves the entry without advancing its counter
                 (inject_db sets it); anything else counts as TX.
 
         Publishes:
             "db_callback" (pmt_pair): metadata with the query's
-                `scid`/`spi`/`bypass`/`control` echoed back, plus the
-                looked-up `vcid`/`crypt_key`/`auth_key`/`sdls_counter`/
-                `vcid_counter` - `crypt_key`/`auth_key` as `PMT_NIL` if
-                that key is inactive -, and the query's `db_request_id` if it has
+                `scid`/`spi` echoed back, plus the looked-up
+                `vcid`/`crypt_key`/`auth_key`/`sdls_counter` -
+                `crypt_key`/`auth_key` as `PMT_NIL` if that key is
+                inactive -, and the query's `db_request_id` if it has
                 one (inject_db uses it to pair the response with its
                 request). Payload is the query's own payload if
                 `forward_body` is True and it's a u8vector, otherwise
@@ -565,7 +503,7 @@ class db_client(gr.basic_block):
               already served and auto-reset is off, so serving again
               would reuse a (key, counter) pair (error - a new key is
               required). Not for an RX lookup (`db_role` "rx").
-            - the entry's stored counters are invalid (error - same)
+            - the entry's stored counter is invalid (error - same)
             - an internal failure occurs while building or publishing the response (error - same)
         """
         try:
@@ -598,20 +536,13 @@ class db_client(gr.basic_block):
 
             try:
                 sdls_counter = self._validate_counter(entry.get("sdls_counter", 0), SDLS_COUNTER_MAX, "sdls_counter")
-                vcid_counter = self._validate_counter(entry.get("vcid_counter", 0), VCID_COUNTER_MAX, "vcid_counter")
             except (TypeError, ValueError, OverflowError) as exc:
                 self.logger.error(f"Invalid counter value: {exc}")
                 return
 
             response_meta = pmt.make_dict()
-            # Old inputs - echo back bypass and control from query
             response_meta = pmt.dict_add(response_meta, pmt.intern("scid"), pmt.from_long(int(entry.get("SCID", 0))))
             response_meta = pmt.dict_add(response_meta, pmt.intern("spi"), pmt.from_long(int(entry.get("SPI", 0))))
-            bypass, control = self._resolve_bypass_control(meta)
-            response_meta = pmt.dict_add(response_meta, pmt.intern("bypass"), pmt.from_bool(bypass))
-            response_meta = pmt.dict_add(response_meta, pmt.intern("control"), pmt.from_bool(control))
-
-            # New outputs
             response_meta = pmt.dict_add(response_meta, pmt.intern("vcid"), pmt.from_long(int(entry.get("VCID", 0))))
             for key_name, state_name in (("crypt_key", "enc"), ("auth_key", "auth")):
                 if entry["key_state"][state_name] == KEY_STATE_ACTIVE:
@@ -622,7 +553,6 @@ class db_client(gr.basic_block):
                                      f"not handed out.")
                 response_meta = pmt.dict_add(response_meta, pmt.intern(key_name), key)
             response_meta = pmt.dict_add(response_meta, pmt.intern("sdls_counter"), pmt.from_uint64(sdls_counter))
-            response_meta = pmt.dict_add(response_meta, pmt.intern("vcid_counter"), pmt.from_long(vcid_counter))
 
             # Echo inject_db's request id so it can pair this response with its request.
             request_id = pmt.dict_ref(meta, pmt.intern("db_request_id"), pmt.PMT_NIL)
@@ -649,10 +579,6 @@ class db_client(gr.basic_block):
                 else:
                     entry["sdls_counter_exhausted"] = True
                     self.logger.error(f"Counter increment aborted: {exc}; further requests for this entry are refused.")
-
-            # vcid_counter is the TC frame sequence number N(S), counted
-            # modulo 256 (CCSDS 232.0-B), so it always wraps 255 -> 0.
-            entry["vcid_counter"] = (vcid_counter + 1) % (VCID_COUNTER_MAX + 1)
         except Exception as exc:
             self.logger.error(f"Failed to build or publish db_callback: {exc}")
 

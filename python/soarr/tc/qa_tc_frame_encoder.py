@@ -33,11 +33,11 @@ def _crc16_ccitt_false(data):
     return crc
 
 
-def _tc_header(data_len, fsn, scid=SCID, vcid=VCID):
-    """TFPH from its bit fields (CCSDS 232.0-B): version, bypass, control,
-    spare all 0; frame length counts the 5 header and 2 FECF bytes, minus 1."""
+def _tc_header(data_len, scid=SCID, vcid=VCID):
+    """TFPH from its bit fields (CCSDS 232.0-B): bypass flag 1 (Type-B), version,
+    control, spare and sequence number 0; frame length counts the 5 header and 2 FECF bytes, minus 1."""
     frame_length = 5 + data_len + 2 - 1
-    value = (scid << 24) | (vcid << 18) | (frame_length << 8) | fsn
+    value = (1 << 37) | (scid << 24) | (vcid << 18) | (frame_length << 8)
     return value.to_bytes(5, "big")
 
 
@@ -77,11 +77,10 @@ class qa_tc_frame_encoder(gr_unittest.TestCase):
 
     def test_001_cltu_matches_the_ccsds_construction(self):
         data = bytes(range(20))
-        meta = pmt.dict_add(pmt.make_dict(), pmt.intern("vcid_counter"), pmt.from_long(5))
         dut = tc_frame_encoder(scid=SCID, vcid=VCID)
-        _, (cltu,) = self._run(dut, dut, pmt.cons(meta, pmt.init_u8vector(len(data), list(data))))
+        _, (cltu,) = self._run(dut, dut, pmt.cons(pmt.make_dict(), pmt.init_u8vector(len(data), list(data))))
 
-        frame = _tc_header(len(data), fsn=5) + data
+        frame = _tc_header(len(data)) + data
         frame += _crc16_ccitt_false(frame).to_bytes(2, "big")
         self.assertEqual(cltu, _cltu(frame))
 
@@ -92,10 +91,8 @@ class qa_tc_frame_encoder(gr_unittest.TestCase):
         payload = bytes([0xDE, 0xAD, 0xBE, 0xEF])
 
         tc = pmt.make_dict()
-        for key, value in (("scid", SCID), ("vcid", VCID), ("vcid_counter", 0)):
+        for key, value in (("scid", SCID), ("vcid", VCID)):
             tc = pmt.dict_add(tc, pmt.intern(key), pmt.from_long(value))
-        tc = pmt.dict_add(tc, pmt.intern("bypass_flag"), pmt.from_bool(False))
-        tc = pmt.dict_add(tc, pmt.intern("control_flag"), pmt.from_bool(False))
         header = pmt.dict_add(pmt.make_dict(), pmt.intern("spi"), pmt.from_long(1))
         meta = pmt.dict_add(pmt.make_dict(), pmt.intern("telecommand"), pmt.dict_add(pmt.make_dict(), pmt.intern("tc_header"), tc))
         meta = pmt.dict_add(meta, pmt.intern("sdls"), pmt.dict_add(pmt.make_dict(), pmt.intern("security_header"), header))
@@ -119,14 +116,14 @@ class qa_tc_frame_encoder(gr_unittest.TestCase):
         self.assertGreaterEqual(sink.num_messages(), 1)
         cltu = bytes(pmt.u8vector_elements(pmt.cdr(sink.get_message(0))))
 
-        counter = 0  # the key store's first SDLS counter and frame sequence number
+        counter = 0  # the key store's first SDLS counter
         packet = encapsulation_packet.header_for_payload(len(payload)) + payload
         ciphertext = AES.new(bytes.fromhex(TEST_CRYPT_KEY), AES.MODE_CTR, nonce=nonce + counter.to_bytes(4, "big"),
                              initial_value=0).encrypt(packet)
         cmac = CMAC.new(bytes.fromhex(TEST_AUTH_KEY), ciphermod=AES)
         cmac.update(nonce + counter.to_bytes(4, "big") + bytes(4) + ciphertext)
         data = (1).to_bytes(2, "big") + counter.to_bytes(4, "big") + ciphertext + cmac.digest()
-        frame = _tc_header(len(data), fsn=counter) + data
+        frame = _tc_header(len(data)) + data
         frame += _crc16_ccitt_false(frame).to_bytes(2, "big")
         self.assertEqual(cltu, _cltu(frame))
 

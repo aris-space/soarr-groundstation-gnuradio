@@ -24,7 +24,7 @@ AUTOMATIC_MODE = 1
 class system_tester(gr.basic_block):
     """Track bit error rate, message error rate, and lost packets for a loopback test.
 
-    Synchronized directly via the 'vcid_counter' embedded inside the 'tc_header' metadata -
+    Synchronized directly via the SDLS counter in the 'sdls.security_header' metadata -
     the sole synchronization mechanism; a message without one is dropped, not tracked
     by any fallback.
     """
@@ -74,7 +74,7 @@ class system_tester(gr.basic_block):
         self.set_msg_handler(pmt.intern("received"), self.handle_received)
 
         self._lock = threading.RLock()
-        # Packets keyed by vcid_counter, and starts no packet has claimed yet.
+        # Packets keyed by sdls_counter, and starts no packet has claimed yet.
         self._entries = {}
         self._unclaimed_starts = deque()
         self._next_start_id = 0
@@ -109,39 +109,31 @@ class system_tester(gr.basic_block):
 
         return bytes(pmt.u8vector_elements(payload))
 
-    def _extract_vcid_counter(self, msg):
-        """Walk meta -> telecommand -> tc_header -> vcid_counter.
+    def _extract_sdls_counter(self, msg):
+        """Walk meta -> sdls -> security_header -> sdls_counter.
 
         Args:
             msg (pmt): PDU expected to be `(metadata_dict . payload)`.
 
         Returns:
-            int | None: the vcid_counter value, or None if `msg` isn't a
+            int | None: the sdls_counter value, or None if `msg` isn't a
                 pair, any level of the path is missing, or the final
-                value isn't an integer PMT.
+                value isn't an integer PMT (long or uint64).
         """
         if not pmt.is_pair(msg):
             return None
 
-        meta = pmt.car(msg)
-        if not pmt.is_dict(meta):
-            return None
+        value = pmt.car(msg)
+        for key in ("sdls", "security_header", "sdls_counter"):
+            if not pmt.is_dict(value):
+                return None
+            value = pmt.dict_ref(value, pmt.intern(key), pmt.PMT_NIL)
 
-        # Extract telecommand dictionary
-        telecommand = pmt.dict_ref(meta, pmt.intern("telecommand"), pmt.PMT_NIL)
-        if not pmt.is_dict(telecommand):
-            return None
+        if pmt.is_uint64(value):
+            return pmt.to_uint64(value)
+        if pmt.is_integer(value):
+            return pmt.to_long(value)
 
-        # Extract tc_header dictionary
-        tc_header = pmt.dict_ref(telecommand, pmt.intern("tc_header"), pmt.PMT_NIL)
-        if not pmt.is_dict(tc_header):
-            return None
-
-        # Extract vcid_counter value
-        vcid_counter_pmt = pmt.dict_ref(tc_header, pmt.intern("vcid_counter"), pmt.PMT_NIL)
-        if pmt.is_integer(vcid_counter_pmt):
-            return pmt.to_long(vcid_counter_pmt)
-            
         return None
 
     def _payload_to_pmt(self, payload_bytes):
@@ -212,29 +204,29 @@ class system_tester(gr.basic_block):
             return None
 
         # Bound to the entry, not its key: a start's entry is re-keyed by
-        # vcid_counter once a packet claims it.
+        # sdls_counter once a packet claims it.
         timer = threading.Timer(self.timeout_s, self._timeout_entry, args=(entry,))
         timer.daemon = True
         timer.start()
         return timer
 
-    def _get_or_create_entry(self, vcid_counter, source):
-        """Fetch the tracking entry for vcid_counter, claiming the oldest
+    def _get_or_create_entry(self, sdls_counter, source):
+        """Fetch the tracking entry for sdls_counter, claiming the oldest
         unclaimed start (or creating a new entry) for a new packet."""
-        entry = self._entries.get(vcid_counter)
+        entry = self._entries.get(sdls_counter)
         if entry is not None and (not entry["completed"] or source == "received"):
             return entry
 
-        # No entry, or a completed one whose vcid_counter has come round
-        # again (it wraps 255 -> 0): a new packet.
+        # No entry, or a completed one whose sdls_counter has come round
+        # again (a Key Database restarting its counter): a new packet.
         while self._unclaimed_starts and self._unclaimed_starts[0]["completed"]:
             self._unclaimed_starts.popleft()  # timed out before any packet claimed it
         if self._unclaimed_starts:
             entry = self._unclaimed_starts.popleft()
-            entry["packet_id"] = vcid_counter
+            entry["packet_id"] = sdls_counter
         else:
-            entry = self._new_entry(vcid_counter, source)
-        self._entries[vcid_counter] = entry
+            entry = self._new_entry(sdls_counter, source)
+        self._entries[sdls_counter] = entry
         return entry
 
     def _new_entry(self, packet_id, source):
@@ -340,7 +332,7 @@ class system_tester(gr.basic_block):
                         self._update_stats()
                         return
 
-                # A start message carries no vcid_counter, so its entry
+                # A start message carries no sdls_counter, so its entry
                 # waits, keyed by a sequential start id, until the first
                 # message of a new packet claims it (_get_or_create_entry).
                 entry = self._new_entry(self._next_start_id, "start")
@@ -358,14 +350,14 @@ class system_tester(gr.basic_block):
         Args:
             msg (pmt_pair): PDU with metadata dict and u8vector payload.
                 Metadata keys:
-                    telecommand.tc_header.vcid_counter (int): the
+                    sdls.security_header.sdls_counter (int): the
                         tracking key this message is stored under.
                 Payload (bytes): reference payload stored for later
                     scoring against the matching `received` message.
 
         Drops when:
             - the payload is not a PDU (error - malformed input)
-            - vcid_counter can't be extracted from the metadata (error - can't be tracked, no fallback)
+            - sdls_counter can't be extracted from the metadata (error - can't be tracked, no fallback)
             - storing the payload fails for any other reason (error - unexpected internal failure)
         """
         try:
@@ -374,13 +366,13 @@ class system_tester(gr.basic_block):
                 self.logger.error("Received original message without a PDU payload. Ignoring it.")
                 return
 
-            vcid_counter = self._extract_vcid_counter(msg)
-            if vcid_counter is None:
-                self.logger.error("Could not extract vcid_counter from original metadata path. Ignoring it.")
+            sdls_counter = self._extract_sdls_counter(msg)
+            if sdls_counter is None:
+                self.logger.error("Could not extract sdls_counter from original metadata path. Ignoring it.")
                 return
 
             with self._lock:
-                entry = self._get_or_create_entry(vcid_counter, "original")
+                entry = self._get_or_create_entry(sdls_counter, "original")
                 entry["original"] = payload_bytes
                 self._stats["original_packets"] += 1
                 self.logger.debug(f"Stored original payload for packet id={entry['packet_id']} ({len(payload_bytes)} bytes).")
@@ -393,7 +385,7 @@ class system_tester(gr.basic_block):
         Args:
             msg (pmt_pair): PDU with metadata dict and u8vector payload.
                 Metadata keys:
-                    telecommand.tc_header.vcid_counter (int): the
+                    sdls.security_header.sdls_counter (int): the
                         tracking key this message is stored under.
                 Payload (bytes): alternate reference payload stored for
                     later scoring, used only if `original` was never
@@ -401,7 +393,7 @@ class system_tester(gr.basic_block):
 
         Drops when:
             - the payload is not a PDU (error - malformed input)
-            - vcid_counter can't be extracted from the metadata (error - can't be tracked, no fallback)
+            - sdls_counter can't be extracted from the metadata (error - can't be tracked, no fallback)
             - storing the payload fails for any other reason (error - unexpected internal failure)
         """
         try:
@@ -410,13 +402,13 @@ class system_tester(gr.basic_block):
                 self.logger.error("Received transmitted message without a PDU payload. Ignoring it.")
                 return
 
-            vcid_counter = self._extract_vcid_counter(msg)
-            if vcid_counter is None:
-                self.logger.error("Could not extract vcid_counter from transmitted metadata path. Ignoring it.")
+            sdls_counter = self._extract_sdls_counter(msg)
+            if sdls_counter is None:
+                self.logger.error("Could not extract sdls_counter from transmitted metadata path. Ignoring it.")
                 return
 
             with self._lock:
-                entry = self._get_or_create_entry(vcid_counter, "transmitted")
+                entry = self._get_or_create_entry(sdls_counter, "transmitted")
                 entry["transmitted"] = payload_bytes
                 self._stats["transmitted_packets"] += 1
                 self.logger.debug(f"Stored transmitted payload for packet id={entry['packet_id']} ({len(payload_bytes)} bytes).")
@@ -429,7 +421,7 @@ class system_tester(gr.basic_block):
         Args:
             msg (pmt_pair): PDU with metadata dict and u8vector payload.
                 Metadata keys:
-                    telecommand.tc_header.vcid_counter (int): the
+                    sdls.security_header.sdls_counter (int): the
                         tracking key this message is scored under.
                 Payload (bytes): received payload, scored against
                     whichever reference payload (`original` or
@@ -437,7 +429,7 @@ class system_tester(gr.basic_block):
 
         Drops when:
             - the payload is not a PDU (error - malformed input)
-            - vcid_counter can't be extracted from the metadata (error - can't be tracked, no fallback)
+            - sdls_counter can't be extracted from the metadata (error - can't be tracked, no fallback)
             - the packet is already completed, scored or timed out (error - a duplicate or late message, never counted twice)
             - scoring the packet or saving stats fails for any other reason (error - unexpected internal failure)
         """
@@ -447,13 +439,13 @@ class system_tester(gr.basic_block):
                 self.logger.error("Received message without a PDU payload. Ignoring it.")
                 return
 
-            vcid_counter = self._extract_vcid_counter(msg)
-            if vcid_counter is None:
-                self.logger.error("Could not extract vcid_counter from received metadata path. Ignoring it.")
+            sdls_counter = self._extract_sdls_counter(msg)
+            if sdls_counter is None:
+                self.logger.error("Could not extract sdls_counter from received metadata path. Ignoring it.")
                 return
 
             with self._lock:
-                entry = self._get_or_create_entry(vcid_counter, "received")
+                entry = self._get_or_create_entry(sdls_counter, "received")
                 if entry["completed"]:
                     # Already scored or timed out; counting it again would
                     # make one packet both received twice, or lost and received.

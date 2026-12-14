@@ -29,20 +29,25 @@ VCID_MIN = 0
 VCID_MAX = 0x3F  # 6 bits
 FRAME_LENGTH_MIN = 0
 FRAME_LENGTH_MAX = 0x3FF  # 10 bits
-FRAME_SEQUENCE_NUMBER_MIN = 0
-FRAME_SEQUENCE_NUMBER_MAX = 0xFF  # 8 bits
 
 HEADER_BYTES = 5
+
+# Every frame is Type-BD: SOARR uses no COP, so nothing on board checks a
+# sequence, and the sequence number of a Type-B frame is zero (CCSDS
+# 232.0-B-4, 4.1.2.3 and 4.1.2.8 note 3).
+BYPASS_FLAG = 1
+CONTROL_COMMAND_FLAG = 0
+FRAME_SEQUENCE_NUMBER = 0
 
 
 class tc_primary_header(gr.basic_block):
     """
-    Build the CCSDS TC Transfer Frame Primary Header (5 bytes).
+    Build the CCSDS TC Transfer Frame Primary Header (5 bytes) and prepend
+    it to each PDU's payload.
 
-    Flow:
-    - Receive a PDU on `in`
-    - Read frame fields (including `frame_sequence_number`) directly from metadata
-    - Build header and emit final frame on `out`
+    Every frame is a Type-BD frame (Bypass Flag 1, Control Command Flag 0)
+    with frame sequence number 0: there is no COP, so the link gives no
+    delivery guarantee and a lost frame is not sent again.
     """
 
     def __init__(self, scid:int=0x0, vcid:int=0x0, is_crc_used:bool=True):
@@ -73,8 +78,6 @@ class tc_primary_header(gr.basic_block):
 
         # Default field values
         self.tfvn = 0b00
-        self.bypass = False
-        self.control = False
         self.reserved = 0b00
         self.scid = scid
         self.vcid = vcid
@@ -89,60 +92,45 @@ class tc_primary_header(gr.basic_block):
         self.set_msg_handler(pmt.intern("in"), self.build_header)
 
 
-    def _try_get(self, meta, key, convert, type_name):
+    def _try_get_int(self, meta, key):
         """
         Args:
             meta (pmt_dict): dict to read key from.
             key (str): metadata key to extract.
-            convert (callable): value_pmt -> converted value; may raise.
-            type_name (str): human-readable type name, used in the error
-                log if convert raises.
 
         Returns:
-            the converted value, or None if meta isn't a dict, key is
-                absent/nil, or convert() raises (logged at error - a
-                present-but-unconvertible value is a real problem,
-                unlike an absent key, which is expected when probing
-                multiple possible metadata locations in order).
+            int | None: the value, or None if meta isn't a dict, key is
+                absent/nil, or the value isn't an integer (logged at error -
+                a present-but-unconvertible value is a real problem, unlike
+                an absent key, which is expected when probing multiple
+                possible metadata locations in order).
         """
         if not pmt.is_dict(meta):
             return None
-        pmt_key = pmt.intern(key)
-        if not pmt.dict_has_key(meta, pmt_key):
-            return None
-        value = pmt.dict_ref(meta, pmt_key, pmt.PMT_NIL)
+        value = pmt.dict_ref(meta, pmt.intern(key), pmt.PMT_NIL)
         if pmt.eqv(value, pmt.PMT_NIL):
             return None
         try:
-            return convert(value)
+            return int(pmt.to_long(value))
         except Exception:
-            self.logger.error(f"Metadata key '{key}' present but not convertible to a {type_name}: {meta}")
+            self.logger.error(f"Metadata key '{key}' present but not convertible to an integer: {meta}")
             return None
 
-    def _try_get_int(self, meta, key):
-        return self._try_get(meta, key, lambda v: int(pmt.to_long(v)), "integer")
-
-    def _try_get_bool(self, meta, key):
-        return self._try_get(meta, key, pmt.to_bool, "boolean")
-
-    def _lookup_with_fallback(self, dict_msg, tc_header, top_key, getter, nested_key=None):
+    def _lookup_with_fallback(self, dict_msg, tc_header, key):
         """
         Args:
             dict_msg (pmt_dict): top-level PDU metadata dict.
             tc_header (pmt_dict | PMT_NIL): dict_msg["telecommand"]["tc_header"], or PMT_NIL if absent.
-            top_key (str): key to check at the top level.
-            getter (callable): self._try_get_int or self._try_get_bool.
-            nested_key (str | None): key to check in tc_header, if different from top_key.
+            key (str): integer key to look up.
 
         Returns:
-            the extracted value, checked at dict_msg[top_key] first,
-                falling back to tc_header[nested_key or top_key] only if
-                the top-level key is genuinely absent/unconvertible. None
-                if neither is present.
+            int | None: the value at dict_msg[key], falling back to
+                tc_header[key] only if the top-level key is genuinely
+                absent/unconvertible. None if neither is present.
         """
-        value = getter(dict_msg, top_key)
+        value = self._try_get_int(dict_msg, key)
         if value is None and not pmt.eqv(tc_header, pmt.PMT_NIL):
-            value = getter(tc_header, nested_key or top_key)
+            value = self._try_get_int(tc_header, key)
         return value
 
     def _get_tc_header(self, dict_msg):
@@ -183,28 +171,25 @@ class tc_primary_header(gr.basic_block):
         """
         Args:
             msg (pmt_pair): PDU with metadata dict and u8vector payload.
-                `vcid_counter` (maps to frame_sequence_number) is
-                required, checked at the top level first, falling back to
-                `telecommand.tc_header.vcid_counter` only if absent.
-                `scid`/`vcid`/`bypass`/`control`/`frame_length` are
-                optional, same dual-lookup rule, defaulting to the
-                constructor's values (and, for scid/vcid, written back
-                into the outgoing metadata for downstream blocks) or a
-                computed value (frame_length) if absent everywhere.
+                All keys are optional: `scid`/`vcid`, checked at the top
+                level first, falling back to `telecommand.tc_header` only
+                if absent there, default to the constructor's values
+                (written back into the outgoing metadata for downstream
+                blocks); `frame_length` (top level only) defaults to the
+                computed length.
 
         Publishes:
             "out" (pmt_pair): PDU with the 5-byte TC primary header
-                prepended to the payload. `bypass`, `control`,
-                `frame_length`, and `vcid_counter` are removed from the
-                metadata; `scid`/`vcid` are kept (used by later blocks).
+                prepended to the payload. `frame_length` is removed from
+                the metadata; `scid`/`vcid` are kept (used by later
+                blocks).
 
         Drops when:
             - msg is not a PDU pair (error - malformed input at the TX boundary, not raw RF noise)
             - metadata is not a dict (error - same)
             - payload is not a u8vector (error - same)
             - frame_length is present in metadata but not convertible to an integer (error - same)
-            - vcid_counter is absent everywhere (error - same, this is the one required field)
-            - scid, vcid, frame_length, or frame_sequence_number is outside its field's bit width (error - same; previously silently wrapped via bitmasking for frame_length/frame_sequence_number instead of being rejected)
+            - scid, vcid, or frame_length is outside its field's bit width (error - same)
             - header packing or publishing fails (error - same)
         """
         if not pmt.is_pair(msg):
@@ -231,33 +216,18 @@ class tc_primary_header(gr.basic_block):
             tc_header = self._get_tc_header(dict_msg)
 
             # Check for VCID
-            vcid = self._lookup_with_fallback(dict_msg, tc_header, "vcid", self._try_get_int)
+            vcid = self._lookup_with_fallback(dict_msg, tc_header, "vcid")
             if vcid is None:
                 # VCID is not provided in metadata; write default value to metadata for downstream blocks to use
                 vcid = self.vcid
                 dict_msg = pmt.dict_add(dict_msg, pmt.intern("vcid"), pmt.from_long(vcid))
 
             # Check for SCID
-            scid = self._lookup_with_fallback(dict_msg, tc_header, "scid", self._try_get_int)
+            scid = self._lookup_with_fallback(dict_msg, tc_header, "scid")
             if scid is None:
                 # SCID is not provided in metadata; write default value to metadata for downstream blocks to use
                 scid = self.scid
                 dict_msg = pmt.dict_add(dict_msg, pmt.intern("scid"), pmt.from_long(scid))
-
-            # Check for bypass/control flags. inject_db always renames
-            # "bypass"/"control" to "bypass_flag"/"control_flag" when
-            # nesting under telecommand.tc_header, so that's the only
-            # nested key name this repo's real pipeline ever produces -
-            # the nested lookup checks that renamed key specifically, not
-            # the unrenamed one (which is never nested by anything in
-            # this repo).
-            bypass = self._lookup_with_fallback(dict_msg, tc_header, "bypass", self._try_get_bool, nested_key="bypass_flag")
-            if bypass is None:
-                bypass = self.bypass
-
-            control = self._lookup_with_fallback(dict_msg, tc_header, "control", self._try_get_bool, nested_key="control_flag")
-            if control is None:
-                control = self.control
 
             # Check for frame_length
             if pmt.dict_has_key(dict_msg, pmt.intern("frame_length")):
@@ -272,15 +242,9 @@ class tc_primary_header(gr.basic_block):
                 frame_length = len(payload_bytes) + HEADER_BYTES - 1 + self.additional_crc_bytes
                 self.logger.debug(f"'frame_length' not provided; computed from payload length: {frame_length}")
 
-            # Extract vcid_counter (required) - maps to frame_sequence_number in CCSDS header
-            frame_sequence_number = self._lookup_with_fallback(dict_msg, tc_header, "vcid_counter", self._try_get_int)
-            if frame_sequence_number is None:
-                self.logger.error("Metadata did not include vcid_counter.")
-                return
-
             # Every field is explicitly validated against its bit width
             # here rather than silently masked/truncated at pack time -
-            # scid/vcid/frame_length/frame_sequence_number can all come
+            # scid/vcid/frame_length can all come
             # from caller-supplied metadata, not just the (already
             # constructor-validated) defaults, and a value that doesn't
             # fit must be rejected loudly, not wrapped into a different,
@@ -291,26 +255,21 @@ class tc_primary_header(gr.basic_block):
                 return
             if not self._field_in_range("frame_length", frame_length, FRAME_LENGTH_MIN, FRAME_LENGTH_MAX):
                 return
-            if not self._field_in_range("frame_sequence_number", frame_sequence_number, FRAME_SEQUENCE_NUMBER_MIN, FRAME_SEQUENCE_NUMBER_MAX):
-                return
 
             fields = {
                 "tfvn": self.tfvn,
-                "bypass": bypass,
-                "control": control,
+                "bypass": BYPASS_FLAG,
+                "control": CONTROL_COMMAND_FLAG,
                 "reserved": self.reserved,
                 "scid": scid,
                 "vcid": vcid,
                 "frame_length": frame_length,
-                "frame_sequence_number": frame_sequence_number,
+                "frame_sequence_number": FRAME_SEQUENCE_NUMBER,
             }
             header = TC_PRIMARY_HEADER_STRUCT.build(fields)
 
-            # Remove the used keys from the dict to avoid confusion downstream.
-            dict_msg = pmt.dict_delete(dict_msg, pmt.intern("bypass"))
-            dict_msg = pmt.dict_delete(dict_msg, pmt.intern("control"))
+            # Remove the used key from the dict to avoid confusion downstream.
             dict_msg = pmt.dict_delete(dict_msg, pmt.intern("frame_length"))
-            dict_msg = pmt.dict_delete(dict_msg, pmt.intern("vcid_counter"))
 
             # VCID, SCID are used in future blocks (not deleted)
 

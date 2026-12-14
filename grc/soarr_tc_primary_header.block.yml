@@ -37,7 +37,7 @@ outputs:
   optional: 0
 
 documentation: |-
-  Builds the 5-byte CCSDS 232.0-B TC transfer frame primary header from the metadata (SCID, VCID, bypass/control flags, frame sequence number) and prepends it. With Is CRC Used, the frame length includes the 2-byte FECF that crc_append adds next.
+  Builds the 5-byte CCSDS 232.0-B TC transfer frame primary header from the metadata (SCID, VCID) and prepends it. Every frame is a Type-B frame with sequence number 0. With Is CRC Used, the frame length includes the 2-byte FECF that crc_append adds next.
 
   Ports:
   - in: the SDLS-protected payload, from sdls_header.

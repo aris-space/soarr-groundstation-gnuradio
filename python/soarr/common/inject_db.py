@@ -12,7 +12,7 @@ from collections import OrderedDict
 from gnuradio import gr
 import pmt
 
-NULLABLE_TYPES = frozenset({"int_or_nil", "bool_or_nil", "secret_or_nil"})
+NULLABLE_TYPES = frozenset({"int_or_nil", "secret_or_nil"})
 
 # Metadata key carrying a query's id on db_call; the database echoes it on
 # db_callback so each response is paired with its own request.
@@ -21,11 +21,11 @@ REQUEST_ID_KEY = "db_request_id"
 # "rx" lookup only needs the keys, so the database doesn't count it.
 ROLE_KEY = "db_role"
 
-# Per-frame counters. On TX the database assigns and increments them, so its
-# values replace the request's (a counter reused under the same key would
-# break AES-CTR, and a repeated frame sequence number is rejected on board).
-# On RX they were read from the received frame and must be kept.
-DB_OWNED_KEYS = frozenset({"sdls_counter", "vcid_counter"})
+# The per-frame SDLS counter. On TX the database assigns and increments it, so
+# its value replaces the request's (a counter reused under the same key would
+# break AES-CTR, and the receiver rejects it). On RX it was read from the
+# received frame and must be kept.
+COUNTER_KEY = "sdls_counter"
 ROLES = ("tx", "rx")
 
 
@@ -43,7 +43,7 @@ class inject_db(gr.basic_block):
       request by the echoed `db_request_id` (a response without one is
       paired with the oldest pending request), merge it with that
       request's metadata (the request's own keys win; with role "tx" the
-      database's sdls_counter/vcid_counter replace the request's), validate the
+      database's sdls_counter replaces the request's), validate the
       merged result has every field downstream blocks need, publish on
       `out` paired with the request's original payload
 
@@ -58,12 +58,12 @@ class inject_db(gr.basic_block):
         """
         Args:
             role (str): where this instance sits, which decides who owns the
-                per-frame counters (sdls_counter, vcid_counter):
-                "tx" - the database assigns them; its values replace any
-                    the request carries (e.g. data_creator's fixed ones).
-                "rx" - they were read from the received frame (IV, frame
-                    sequence number) and are kept; the database's are
-                    ignored, so a lost frame can't shift them.
+                per-frame SDLS counter:
+                "tx" - the database assigns it; its value replaces any
+                    the request carries (e.g. data_creator's fixed one).
+                "rx" - it was read from the received frame (the IV) and
+                    is kept; the database's is ignored, so a lost frame
+                    can't shift it.
 
         Raises:
             ValueError: role is not "tx" or "rx".
@@ -112,35 +112,21 @@ class inject_db(gr.basic_block):
             dict_msg (pmt_dict): metadata dict, used only for logging context.
             key (str): metadata key being checked, used only for logging context.
             value (pmt_any): the already-resolved value to type-check.
-            expected_type (str): one of "int", "bool", "int_or_nil",
-                "bool_or_nil", "secret_or_nil".
+            expected_type (str): one of "int", "int_or_nil",
+                "secret_or_nil".
 
         Returns:
             bool: True if value matches expected_type; otherwise logs at
                 error and returns False.
 
         Raises:
-            ValueError: expected_type is not one of the five supported values.
+            ValueError: expected_type is not one of the three supported values.
         """
         if expected_type == "int":
             if self._is_integer_pmt(value):
                 return True
             self.logger.error(
                 f"Received PDU with non-integer value for key '{key}' in metadata (expected integer or uint64): {dict_msg}"
-            )
-            return False
-
-        if expected_type in ("bool", "bool_or_nil"):
-            if expected_type == "bool_or_nil" and pmt.eqv(value, pmt.PMT_NIL):
-                return True
-            if pmt.is_bool(value):
-                return True
-            if self._is_integer_pmt(value):
-                int_value = int(pmt.to_uint64(value)) if pmt.is_uint64(value) else int(pmt.to_long(value))
-                if int_value in (0, 1):
-                    return True
-            self.logger.error(
-                f"Received PDU with non-boolean value for key '{key}' in metadata (expected PMT boolean): {dict_msg}"
             )
             return False
 
@@ -182,17 +168,12 @@ class inject_db(gr.basic_block):
         if pmt.dict_has_key(dict_msg, pmt_key):
             return pmt.dict_ref(dict_msg, pmt_key, pmt.PMT_NIL)
 
-        if key in {"scid", "vcid", "bypass", "control", "vcid_counter"}:
+        if key in {"scid", "vcid"}:
             telecommand = pmt.dict_ref(dict_msg, pmt.intern("telecommand"), pmt.PMT_NIL)
             if pmt.is_dict(telecommand):
                 tc_header = pmt.dict_ref(telecommand, pmt.intern("tc_header"), pmt.PMT_NIL)
                 if pmt.is_dict(tc_header):
-                    tc_key = key
-                    if key == "bypass":
-                        tc_key = "bypass_flag"
-                    if key == "control":
-                        tc_key = "control_flag"
-                    return pmt.dict_ref(tc_header, pmt.intern(tc_key), pmt.PMT_NIL)
+                    return pmt.dict_ref(tc_header, pmt.intern(key), pmt.PMT_NIL)
 
         if key in {"spi", "sdls_counter"}:
             sdls = pmt.dict_ref(dict_msg, pmt.intern("sdls"), pmt.PMT_NIL)
@@ -249,8 +230,8 @@ class inject_db(gr.basic_block):
             secondary (pmt_dict): metadata dict to merge keys from - only
                 keys genuinely absent from primary (top level and, where
                 applicable, the nested path) are merged in, except the
-                DB_OWNED_KEYS counters with role "tx": those always
-                replace primary's (a top-level copy in primary is removed).
+                SDLS counter with role "tx": it always replaces primary's
+                (a top-level copy in primary is removed).
 
         Returns:
             pmt_dict: primary, with secondary's absent keys merged into
@@ -270,7 +251,7 @@ class inject_db(gr.basic_block):
             key = pmt.car(item)
             value = pmt.cdr(item)
             key_str = pmt.symbol_to_string(key) if pmt.is_symbol(key) else None
-            if key_str in DB_OWNED_KEYS and self.role == "tx":
+            if key_str == COUNTER_KEY and self.role == "tx":
                 # Drop a top-level copy from the request, which downstream
                 # blocks would read before the nested value set below.
                 if pmt.dict_has_key(merged, key):
@@ -298,18 +279,12 @@ class inject_db(gr.basic_block):
         Returns:
             pmt_dict: dict_msg with key/value added at the location
                 downstream blocks expect it: `telecommand.tc_header` for
-                scid/vcid/bypass(→bypass_flag)/control(→control_flag)/
-                vcid_counter, `sdls.security_header` for spi/sdls_counter,
+                scid/vcid, `sdls.security_header` for spi/sdls_counter,
                 top level for everything else.
         """
-        if key in {"scid", "vcid", "bypass", "control", "vcid_counter"}:
+        if key in {"scid", "vcid"}:
             dict_msg, telecommand, tc_header = self._ensure_nested(dict_msg, "telecommand", "tc_header")
-            tc_key = key
-            if key == "bypass":
-                tc_key = "bypass_flag"
-            if key == "control":
-                tc_key = "control_flag"
-            tc_header = pmt.dict_add(tc_header, pmt.intern(tc_key), value)
+            tc_header = pmt.dict_add(tc_header, pmt.intern(key), value)
             telecommand = pmt.dict_add(telecommand, pmt.intern("tc_header"), tc_header)
             dict_msg = pmt.dict_add(dict_msg, pmt.intern("telecommand"), telecommand)
             return dict_msg
@@ -365,14 +340,14 @@ class inject_db(gr.basic_block):
         Args:
             dict_msg (pmt_dict): metadata dict to validate.
             key_specs (dict[str, str]): key name -> expected type (one of
-                "int", "bool", "int_or_nil", "bool_or_nil", "secret_or_nil").
+                "int", "int_or_nil", "secret_or_nil").
 
         Returns:
             bool: True if every key resolves (see _resolve_key) to a value
                 matching its expected type. A key resolving to PMT_NIL is
                 only treated as missing (logged at error, returns False)
                 for non-nullable types - a nullable type (int_or_nil,
-                bool_or_nil, secret_or_nil) defers the PMT_NIL/absent decision entirely
+                secret_or_nil) defers the PMT_NIL/absent decision entirely
                 to _check_key_type, since for those types "absent" and
                 "present but nil" are both valid.
         """
@@ -390,10 +365,8 @@ class inject_db(gr.basic_block):
         """
         Args:
             msg (pmt_pair): PDU with metadata dict and u8vector payload.
-                Metadata must include `scid`/`spi` (int); `bypass`/
-                `control` (bool) are optional, since a TM frame has no
-                such flags (the database then answers with its defaults).
-                Each is checked at the top level first,
+                Metadata must include `scid`/`spi` (int), each checked at
+                the top level first,
                 falling back to the nested `telecommand.tc_header`/
                 `sdls.security_header` path (see _resolve_key). This is a
                 fixed, simplified query, not necessarily every field a
@@ -424,8 +397,6 @@ class inject_db(gr.basic_block):
                 {
                     "scid": "int",
                     "spi": "int",
-                    "bypass": "bool_or_nil",
-                    "control": "bool_or_nil",
                 },
             ):
                 return
@@ -462,12 +433,12 @@ class inject_db(gr.basic_block):
                 a pending request exists to supply one instead - see
                 Publishes. Metadata must include everything send_db_call
                 requires, plus `auth_key`/`crypt_key` (symbol hex string
-                or PMT_NIL) and `vcid`/`vcid_counter`/`sdls_counter` (int).
+                or PMT_NIL) and `vcid`/`sdls_counter` (int).
 
         Publishes:
             "out" (pmt_pair): this PDU's metadata merged with the metadata
                 of the pending request it answers (the request's own keys
-                win, except the counters - see _merge_metadata), paired with that
+                win, except the SDLS counter - see _merge_metadata), paired with that
                 request's original payload. The request is the one whose id
                 matches this PDU's `db_request_id`, or the oldest pending
                 one if `db_request_id` is absent. If no request is pending,
@@ -524,12 +495,9 @@ class inject_db(gr.basic_block):
                 {
                     "scid": "int",
                     "spi": "int",
-                    "bypass": "bool",
-                    "control": "bool",
                     "auth_key": "secret_or_nil",
                     "crypt_key": "secret_or_nil",
                     "vcid": "int",
-                    "vcid_counter": "int",
                     "sdls_counter": "int",
                 },
             ):

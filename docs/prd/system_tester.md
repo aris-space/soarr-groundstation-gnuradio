@@ -32,10 +32,10 @@ chain's output shape.
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
 | `start` | input | Any PMT — content is ignored; receipt alone triggers a new tracked packet (subject to `repetitions`/`mode` gating). | `pmt.PMT_NIL` |
-| `original` | input | PDU: `(metadata_dict . payload_u8vector)`. Stored as a packet's reference payload if a `vcid_counter` can be extracted (see Behavior); dropped otherwise. | `pmt.cons({telecommand: {tc_header: {vcid_counter: 3}}}, u8vector(payload))` |
+| `original` | input | PDU: `(metadata_dict . payload_u8vector)`. Stored as a packet's reference payload if a `sdls_counter` can be extracted (see Behavior); dropped otherwise. | `pmt.cons({sdls: {security_header: {sdls_counter: 3}}}, u8vector(payload))` |
 | `transmitted` | input | Same PDU shape as `original`; stored as an alternate reference payload (used only if `original` was never recorded for that packet — see Behavior). | same shape as `original` |
 | `received` | input | Same PDU shape as `original`; on receipt, finalizes and scores that packet's tracking entry against whichever reference payload is available. | same shape as `original` |
-| `trigger` | output | PDU: `(metadata_dict . PMT_NIL)`, metadata `{packet_id: int, mode: int}`, no payload; `packet_id` is the start's sequential id (0, 1, 2, …), not a `vcid_counter`. | `pmt.cons({packet_id: 0, mode: 0}, pmt.PMT_NIL)` |
+| `trigger` | output | PDU: `(metadata_dict . PMT_NIL)`, metadata `{packet_id: int, mode: int}`, no payload; `packet_id` is the start's sequential id (0, 1, 2, …), not a `sdls_counter`. | `pmt.cons({packet_id: 0, mode: 0}, pmt.PMT_NIL)` |
 
 ## Parameters
 
@@ -49,28 +49,28 @@ chain's output shape.
 ## Behavior / edge cases / current error handling
 
 **Tracking key**: every packet is tracked in `self._entries` keyed by
-its `vcid_counter`, which `_extract_vcid_counter` reads from
-`meta["telecommand"]["tc_header"]["vcid_counter"]` (returning `None` if
+its `sdls_counter`, which `_extract_sdls_counter` reads from
+`meta["sdls"]["security_header"]["sdls_counter"]` (returning `None` if
 any level of that path is missing or the final value isn't an integer
-PMT). A message without one is dropped; there is no other tracking key.
+PMT, long or uint64). A message without one is dropped; there is no other tracking key.
 
-A `start` message carries no `vcid_counter`, so `handle_start` creates
+A `start` message carries no `sdls_counter`, so `handle_start` creates
 an *unclaimed* entry, keyed by a sequential start id, in
 `self._unclaimed_starts`. `_get_or_create_entry` pairs the two: the
 first message of a new packet claims the oldest unclaimed start
 (skipping any that already timed out) and re-keys it by its
-`vcid_counter`; with no unclaimed start, it creates a new entry. A
-packet is new when its `vcid_counter` has no entry yet, or when that
+`sdls_counter`; with no unclaimed start, it creates a new entry. A
+packet is new when its `sdls_counter` has no entry yet, or when that
 entry is completed and the message is an `original`/`transmitted` —
-`vcid_counter` wraps `255 → 0`, so a completed entry's key comes round
-again for a later packet. A `received` for a completed entry is a
+a Key Database that restarts its counter (`auto_reset_counters`, or a
+restarted flowgraph) uses a completed entry's key again for a later packet. A `received` for a completed entry is a
 duplicate or late message instead (see below). Timeout timers are bound
 to the entry, not its key, so they survive the re-keying.
 
 **`handle_original` and `handle_transmitted` are near-identical**:
-extract the payload and `vcid_counter`; if either extraction fails,
+extract the payload and `sdls_counter`; if either extraction fails,
 log and drop the message entirely (no entry created or updated); on
-success, `_get_or_create_entry(vcid_counter, source)` and store the
+success, `_get_or_create_entry(sdls_counter, source)` and store the
 payload under `entry["original"]`/`entry["transmitted"]` respectively.
 `handle_received` follows the same extraction pattern, then additionally
 calls `_finalize_entry`, which picks `entry["original"]` if present,
@@ -112,7 +112,7 @@ block is not on [coding-standards.md](../coding-standards.md)'s raw-RF
 
 **Docstrings**: the class docstring, `__init__`, all four message
 handlers, and every private helper that directly touches a PMT/PDU
-(`_extract_payload`, `_extract_vcid_counter`, `_payload_to_pmt`,
+(`_extract_payload`, `_extract_sdls_counter`, `_payload_to_pmt`,
 `_make_trigger_msg`) have full `Args`/`Returns`/`Raises` or
 `Args`/`Publishes`/`Drops when` docstrings per
 [ADR-0004](../adr/0004-docstring-and-pmt-shape-convention.md).
@@ -132,10 +132,11 @@ rather than a protocol-layer block.
 ## CCSDS reference
 
 None — this block is test/ground tooling, not a CCSDS-defined layer.
-`vcid_counter` is a metadata field other blocks populate (ultimately
-sourced from the TFPH's Frame Sequence Number, per
+`sdls_counter` is a metadata field other blocks populate (`db_client` on
+TX, the received Security Header's IV on RX, per
 [ccsds_reader.md](ccsds_reader.md)), used here only as an opaque
-tracking key.
+tracking key. The TC frame sequence number can't serve as one: it is 0 in
+every Type-B frame.
 
 ## Known issues / TODOs
 
@@ -146,7 +147,7 @@ None currently.
 - `python/soarr/utilities/qa_system_tester.py` — 18 test methods: construction and
   default parameter values (`test_instance`); a `start`→`original`→
   `received` flow with matching payloads, each PDU carrying a
-  `telecommand.tc_header.vcid_counter` metadata path, expected to
+  `sdls.security_header.sdls_counter` metadata path, expected to
   report zero errors (`test_001_waiting_mode_triggers_and_matches_payload`);
   the same flow with a deliberately different payload, expected to
   report one message error and a nonzero bit-error count
@@ -169,9 +170,9 @@ None currently.
   `start`s with sequential `packet_id`s (`test_011`); the `repetitions`
   cap stopping further `start`s (`test_012`); `stats_path` writing
   a JSON snapshot, creating its missing parent directory (`test_013`);
-  a start paired with its packet whatever `vcid_counter` it starts from
-  (`test_014`); 257 packets across the `255 → 0` wrap each tracked as
-  its own packet (`test_015`); a real timeout timer still firing after
+  a start paired with its packet whatever `sdls_counter` it starts from
+  (`test_014`); packets whose counter starts again each tracked as
+  their own packet (`test_015`); a real timeout timer still firing after
   its start was claimed and re-keyed (`test_016`); and a timed-out
   unclaimed start skipped by the next packet (`test_017`).
 - `python/soarr/tests/qa_tx_chain.py::test_012_system_tester_tracks_real_tx_chain_output`

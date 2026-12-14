@@ -63,7 +63,6 @@ REAL_CHAIN_SCID = 0x155
 REAL_CHAIN_SPI = 1
 REAL_CHAIN_VCID = 0x12
 REAL_CHAIN_SDLS_COUNTER = 0x1234
-REAL_CHAIN_VCID_COUNTER = 0x56
 REAL_CHAIN_PAYLOAD = bytes([0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02])
 TC_HEADER_BYTES = 5
 MAC_BYTES = 16
@@ -299,8 +298,6 @@ class qa_tx_chain(gr_unittest.TestCase):
         TEST_VCID_2 = 5
         TEST_SDLS_COUNTER_1 = 0
         TEST_SDLS_COUNTER_2 = 120
-        TEST_VCID_COUNTER_1 = 0
-        TEST_VCID_COUNTER_2 = 44
 
         # Use a real db_client instance with the example YAML
         # to verify it can resolve two distinct SPI entries for the same SCID and that the returned metadata contains expected fields with different values.
@@ -347,21 +344,15 @@ class qa_tx_chain(gr_unittest.TestCase):
         # Verify both entries have sequence counters and that they are different
         first_sdls = self._pmt_get_int(first_meta, "sdls_counter")
         second_sdls = self._pmt_get_int(second_meta, "sdls_counter")
-        first_vcid_counter = self._pmt_get_int(first_meta, "vcid_counter")
-        second_vcid_counter = self._pmt_get_int(second_meta, "vcid_counter")
 
         self.assertEqual(first_sdls, TEST_SDLS_COUNTER_1)
-        self.assertEqual(first_vcid_counter, TEST_VCID_COUNTER_1)
         self.assertEqual(second_sdls, TEST_SDLS_COUNTER_2)
-        self.assertEqual(second_vcid_counter, TEST_VCID_COUNTER_2)
 
     def test_004_tc_primary_header_real_handler(self):
-        """Verify the real TC primary header block populates SCID/VCID defaults and keeps upstream sequence metadata."""
+        """Verify the real TC primary header block populates SCID/VCID defaults."""
 
         TEST_SCID = 0x155
         TEST_VCID = 0x12
-        TEST_SEQUENCE_NUMBER = 9
-        TEST_VCID_COUNTER = 0
         PAYLOAD_BYTES = bytes([0x11, 0x22, 0x33])
 
         block = tc_primary_header(scid=TEST_SCID, vcid=TEST_VCID)
@@ -369,7 +360,6 @@ class qa_tx_chain(gr_unittest.TestCase):
         original_pub = self._capture_specific_port(block, "out", captured)
 
         meta = pmt.make_dict()
-        meta = pmt.dict_add(meta, pmt.intern("vcid_counter"), pmt.from_long(TEST_VCID_COUNTER))
         payload = pmt.init_u8vector(len(PAYLOAD_BYTES), list(PAYLOAD_BYTES))
         msg = pmt.cons(meta, payload)
 
@@ -387,7 +377,6 @@ class qa_tx_chain(gr_unittest.TestCase):
 
         self.assertEqual(self._pmt_get_int(out_meta, "scid"), TEST_SCID)
         self.assertEqual(self._pmt_get_int(out_meta, "vcid"), TEST_VCID)
-        self.assertFalse(pmt.dict_has_key(out_meta, pmt.intern("vcid_counter")))
         self.assertEqual(out_bytes[-len(PAYLOAD_BYTES):], PAYLOAD_BYTES)
 
     def test_005_sdls_header_real_handler(self):
@@ -625,11 +614,10 @@ class qa_tx_chain(gr_unittest.TestCase):
     def test_012_system_tester_tracks_real_tx_chain_output(self):
         """Verify system_tester tracks a packet through the real, unmodified TX chain.
 
-        telecommand.tc_header.vcid_counter survives every block in this
-        chain unchanged (confirmed directly: tc_primary_header only
-        deletes a top-level vcid_counter key, and inject_db never writes
-        one there - only nested), so it's read from cltu_framer's real
-        captured output as-is, with no patching. bch_encoder encodes the
+        sdls.security_header.sdls_counter, where inject_db puts it,
+        survives every block in this chain (sdls_header only deletes a
+        top-level copy), so it's read from cltu_framer's real captured
+        output as-is, with no patching. bch_encoder encodes the
         frame into one PDU of codewords, so cltu_framer publishes exactly
         one CLTU for a single injected packet, handed to handle_received
         as-is. There is no RX/decode chain in this test file, so the
@@ -637,19 +625,17 @@ class qa_tx_chain(gr_unittest.TestCase):
         byte match for the original payload - this test verifies packet
         tracking through the real chain, not round-trip byte equality.
         """
-        VCID_COUNTER = 0
+        SDLS_COUNTER = 0
         PAYLOAD_BYTES = bytes([0xAA, 0xBB, 0xCC, 0xDD])
 
         # Must match self.db_client's type=0 dummy-mode defaults (scid=0x155,
         # spi=1) so the query resolves to its one dummy entry.
         DB_QUERY_SCID = 0x155
         DB_QUERY_SPI = 1
-        DB_QUERY_BYPASS = False
-        DB_QUERY_CONTROL = False
 
-        original_tc_header = pmt.dict_add(pmt.make_dict(), pmt.intern("vcid_counter"), pmt.from_long(VCID_COUNTER))
-        original_telecommand = pmt.dict_add(pmt.make_dict(), pmt.intern("tc_header"), original_tc_header)
-        original_meta = pmt.dict_add(pmt.make_dict(), pmt.intern("telecommand"), original_telecommand)
+        original_header = pmt.dict_add(pmt.make_dict(), pmt.intern("sdls_counter"), pmt.from_uint64(SDLS_COUNTER))
+        original_sdls = pmt.dict_add(pmt.make_dict(), pmt.intern("security_header"), original_header)
+        original_meta = pmt.dict_add(pmt.make_dict(), pmt.intern("sdls"), original_sdls)
         original_pdu = pmt.cons(original_meta, pmt.init_u8vector(len(PAYLOAD_BYTES), list(PAYLOAD_BYTES)))
         self.tb.system_tester.handle_original(original_pdu)
 
@@ -659,8 +645,6 @@ class qa_tx_chain(gr_unittest.TestCase):
         query_meta = pmt.make_dict()
         query_meta = pmt.dict_add(query_meta, pmt.intern("scid"), pmt.from_long(DB_QUERY_SCID))
         query_meta = pmt.dict_add(query_meta, pmt.intern("spi"), pmt.from_long(DB_QUERY_SPI))
-        query_meta = pmt.dict_add(query_meta, pmt.intern("bypass"), pmt.from_bool(DB_QUERY_BYPASS))
-        query_meta = pmt.dict_add(query_meta, pmt.intern("control"), pmt.from_bool(DB_QUERY_CONTROL))
         query_pdu = pmt.cons(query_meta, pmt.init_u8vector(len(PAYLOAD_BYTES), list(PAYLOAD_BYTES)))
 
         self.tb.start()
@@ -728,7 +712,6 @@ class qa_tx_chain(gr_unittest.TestCase):
         # tc_primary_header defaults (scid=0, vcid=0) are equally wrong.
         entry = self.tb.db_client._db[str(REAL_CHAIN_SCID)][str(REAL_CHAIN_SPI)]
         entry["sdls_counter"] = REAL_CHAIN_SDLS_COUNTER
-        entry["vcid_counter"] = REAL_CHAIN_VCID_COUNTER
 
         frames = []
 
@@ -762,10 +745,11 @@ class qa_tx_chain(gr_unittest.TestCase):
         scid = ((tc_header[0] & 0x03) << 8) | tc_header[1]
         vcid = tc_header[2] >> 2
         frame_sequence_number = tc_header[4]
-        # tc_primary_header: nested scid/vcid and the required vcid_counter.
+        # tc_primary_header: nested scid/vcid; Type-B, sequence number 0.
+        self.assertEqual(tc_header[0] >> 4, 0b0010)
+        self.assertEqual(frame_sequence_number, 0)
         self.assertEqual(scid, REAL_CHAIN_SCID)
         self.assertEqual(vcid, REAL_CHAIN_VCID)
-        self.assertEqual(frame_sequence_number, REAL_CHAIN_VCID_COUNTER)
 
         sdls_start = TC_HEADER_BYTES
         spi = int.from_bytes(frame[sdls_start:sdls_start + 2], "big")

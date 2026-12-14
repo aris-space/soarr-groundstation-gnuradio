@@ -39,7 +39,7 @@ documentation: |-
   Use TX for the instance before Encapsulation Header and RX for the one after CCSDS Reader.
 
   Ports:
-  - in: frames needing key material (metadata: scid, spi, bypass, control).
+  - in: frames needing key material (metadata: scid, spi).
   - db_call / db_callback: connect both to db_client.
   - out: the original payload with the merged metadata, for encapsulation_header (TX) or sdls_authentication_verify (RX).
 

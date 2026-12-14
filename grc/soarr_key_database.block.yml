@@ -60,7 +60,7 @@ outputs:
 documentation: |-
   Key Injector and Key Store in one block: each PDU gets the keys, SPI material and counters of its SCID + SPI entry, with the database query loop inside.
 
-  Role TX: the database assigns the SDLS and VCID counters. Role RX: the received frame's counters are kept, and lookups don't use up the database's counter.
+  Role TX: the database assigns the SDLS counter. Role RX: the received frame's counter is kept, and lookups don't use up the database's counter.
   Database: the dummy entry uses the built-in test keys (for loopback tests); real keys come from a YAML file (see examples/db_client_example.yaml).
 
   Ports:

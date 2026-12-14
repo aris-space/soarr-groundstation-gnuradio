@@ -25,7 +25,7 @@ The individual blocks stay in the tree for debugging and custom chains.
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `in` | input | PDU: `(metadata_dict . data_field_u8vector)`, as `tc_primary_header` takes it: `vcid_counter` (the frame sequence number) required, `scid`/`vcid`/`bypass`/`control` optional, top level or nested (see [tc_primary_header.md](tc_primary_header.md)). | `pmt.cons({telecommand: {tc_header: {vcid_counter: 0, …}}}, u8vector(data_field))` |
+| `in` | input | PDU: `(metadata_dict . data_field_u8vector)`, as `tc_primary_header` takes it: `scid`/`vcid` optional, top level or nested (see [tc_primary_header.md](tc_primary_header.md)). | `pmt.cons({telecommand: {tc_header: {scid: 341, …}}}, u8vector(data_field))` |
 | `out` | output | PDU: `(metadata_dict . cltu_u8vector)` — start sequence, BCH codewords, tail sequence (see [cltu_framer.md](cltu_framer.md)). | `pmt.cons({…}, u8vector(EB90 ‖ codewords ‖ C5C5C5C5C5C5C579))` |
 
 ## Parameters
@@ -39,7 +39,8 @@ Built in, as CCSDS fixes them: the FECF (`fecf.FECF_CRC`: CRC-16/CCITT, poly
 `0x1021`, preset `0xFFFF`, no final XOR, no reflection — shared with the
 RX side and TM), and the defaults of `lfsr_scrambler` (seed `0xFF`),
 `bch_encoder` (`0xC5`) and `cltu_framer` (`EB90` / `C5C5C5C5C5C5C579`).
-`tc_primary_header` runs with `is_crc_used=True`, so `frame_length`
+Every frame is Type-B with sequence number 0
+(see [tc_primary_header.md](tc_primary_header.md)). `tc_primary_header` runs with `is_crc_used=True`, so `frame_length`
 counts the FECF.
 
 ## Behavior / edge cases / current error handling

@@ -33,10 +33,10 @@ outputs:
 documentation: |-
   TC frame data field to CLTU (CCSDS 232.0-B / 231.0-B) in one block: TC Primary Header Adder, FECF (CRC-16/CCITT), TC Scrambler, TC BCH Encoder, TC CLTU Framer.
 
-  Everything CCSDS fixes is built in: the FECF CRC, the randomizer, the BCH (63,56) code, the CLTU start and tail sequences. SCID and VCID are used when the metadata carries none (the Key Database and Data Creator set them).
+  Everything CCSDS fixes is built in: the FECF CRC, the randomizer, the BCH (63,56) code, the CLTU start and tail sequences. Every frame is a Type-B frame with sequence number 0: there is no COP, so a lost frame is not sent again. SCID and VCID are used when the metadata carries none (the Key Database and Data Creator set them).
 
   Ports:
-  - in: the frame's data field (e.g. from SDLS Apply), with vcid_counter (the frame sequence number) in the metadata.
+  - in: the frame's data field (e.g. from SDLS Apply).
   - out: one CLTU per frame, for TC PLOP Modulator or Burst Builder.
 
 file_format: 1

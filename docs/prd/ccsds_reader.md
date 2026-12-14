@@ -98,10 +98,6 @@ dedicated `sdls_counter` field anywhere in the SDLS security header's
 wire format (`sdls_security_header()` only defines
 `security_param_index`/`initialization_vector`), so this block
 synthesizes `sdls_counter` by reusing the IV's own value.
-`telecommand.tc_header` similarly carries both `vcid_counter` and `fsn`
-(same source value, `parsed.tc_header.fsn`) — the TFPH has no dedicated
-per-VCID counter field either; `fsn` (Frame Sequence Number) is reused
-for it.
 
 **`sdls_security_header`'s width is fixed**: 6 bytes, SPI (2) and IV (4),
 from `sdls_constants`. `sdls_counter` and `initialization_vector` are

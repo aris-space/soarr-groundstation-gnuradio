@@ -624,9 +624,7 @@ blocks:
   parameters:
     affinity: ''
     alias: ''
-    bypass: 'False'
     comment: ''
-    control: 'False'
     data: None
     data_length_bytes: '256'
     maxoutbuf: '0'
@@ -637,7 +635,6 @@ blocks:
     sdls_counter: '0'
     spi: SPI
     vcid: '0'
-    vcid_counter: '0'
   states:
     bus_sink: false
     bus_source: false

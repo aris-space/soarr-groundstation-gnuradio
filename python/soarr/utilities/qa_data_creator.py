@@ -68,8 +68,6 @@ class qa_data_creator(gr_unittest.TestCase):
         self.assertEqual(instance.mode, 0)
         self.assertEqual(instance.scid, 0)
         self.assertEqual(instance.spi, 0)
-        self.assertEqual(instance.bypass, False)
-        self.assertEqual(instance.control, False)
 
     def test_001_generate_message_with_manual_data(self):
         payload = np.array([0x10, 0x20, 0x30, 0x40], dtype=np.uint8)
@@ -152,16 +150,15 @@ class qa_data_creator(gr_unittest.TestCase):
         instance = data_creator(mode=0, data=payload, data_length_bytes=2, scid=0, spi=0)
         self.assertEqual(bytes(instance.data), bytes([0x01, 0x02]))
 
-    # Additional: vcid/vcid_counter/sdls_counter are accepted parameters
+    # Additional: vcid/sdls_counter are accepted parameters
     # that must actually end up in the published metadata.
-    def test_015_vcid_vcid_counter_sdls_counter_in_output(self):
+    def test_015_vcid_sdls_counter_in_output(self):
         instance = data_creator(
             mode=0,
             data=np.array([0xAA], dtype=np.uint8),
             scid=1,
             spi=2,
             vcid=3,
-            vcid_counter=4,
             sdls_counter=5,
         )
         captured = []
@@ -174,7 +171,6 @@ class qa_data_creator(gr_unittest.TestCase):
         self.assertEqual(len(captured), 1)
         out_meta = pmt.car(captured[0])
         self.assertEqual(self._pmt_get_nested_int(out_meta, ["telecommand", "tc_header", "vcid"]), 3)
-        self.assertEqual(self._pmt_get_nested_int(out_meta, ["telecommand", "tc_header", "vcid_counter"]), 4)
         self.assertEqual(self._pmt_get_nested_int(out_meta, ["sdls", "security_header", "sdls_counter"]), 5)
 
     # Additional: an internal failure past field extraction (e.g. publish
@@ -193,35 +189,6 @@ class qa_data_creator(gr_unittest.TestCase):
         instance = data_creator(data_length_bytes=1)
         self.assertIsNotNone(instance.message_ports_in())
         self.assertIsNotNone(instance.message_ports_out())
-
-    def test_006_bypass_flag_default_false(self):
-        instance = data_creator(data_length_bytes=1)
-        self.assertEqual(instance.bypass, False)
-
-    def test_007_bypass_flag_set_true(self):
-        instance = data_creator(data_length_bytes=1, bypass=True)
-        self.assertEqual(instance.bypass, True)
-
-    def test_008_control_flag_default_false(self):
-        instance = data_creator(data_length_bytes=1)
-        self.assertEqual(instance.control, False)
-
-    def test_009_control_flag_set_true(self):
-        instance = data_creator(data_length_bytes=1, control=True)
-        self.assertEqual(instance.control, True)
-
-    def test_010_both_flags_set(self):
-        instance = data_creator(data_length_bytes=1, bypass=True, control=True)
-        self.assertEqual(instance.bypass, True)
-        self.assertEqual(instance.control, True)
-
-    def test_011_flags_with_other_parameters(self):
-        payload = np.array([0x10, 0x20], dtype=np.uint8)
-        instance = data_creator(mode=0, data=payload, scid=100, spi=50, bypass=True, control=False)
-        self.assertEqual(instance.bypass, True)
-        self.assertEqual(instance.control, False)
-        self.assertEqual(instance.scid, 100)
-        self.assertEqual(instance.spi, 50)
 
     # The random payload is drawn once and repeated: every message of a run
     # carries the same bytes.
