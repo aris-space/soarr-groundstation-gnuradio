@@ -131,9 +131,8 @@ environment change is needed to test an edit.
 (`python.testing.pytestEnabled: true`, `pytestArgs: ["python/soarr"]`),
 matching [`pytest.ini`](../pytest.ini)'s discovery rules
 (`python_files = qa_*.py *_test.py test_*.py`) and the command above —
-VS Code's Test Explorer and the command-line invocation agree.
-`cmake.ctest.testExplorerIntegrationEnabled: false` keeps CMake Tools'
-CTest tree out of the same Testing panel, so it shows pytest only.
+VS Code's Test Explorer and the command-line invocation agree. New
+`qa_*.py` files are found by themselves; they aren't registered in CMake.
 
 ### On GitHub
 

@@ -20,7 +20,6 @@ endif()
 ########################################################################
 cmake_minimum_required(VERSION 3.16)
 project(gr-soarr CXX C)
-enable_testing()
 
 # Install to PyBOMBS target prefix if defined
 if(DEFINED ENV{PYBOMBS_PREFIX})

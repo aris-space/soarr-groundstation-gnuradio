@@ -35,9 +35,9 @@ the one its `category:` names. A helper module without a block goes with
 the blocks that use it, in `common/` if both TC and TM do. `tc/` and `tm/`
 import from `common/`, never from each other. A `qa_*.py` sits next to
 the module it tests; a test of a chain across folders goes in `tests/`.
-A new block is added to the folder's `gr_python_install` list and the
-tests in `python/soarr/CMakeLists.txt`, and to `python/soarr/__init__.py`,
-so it is importable as `gnuradio.soarr.<block>`. See
+A new block is added to the folder's `gr_python_install` list in
+`python/soarr/CMakeLists.txt`, and to `python/soarr/__init__.py`, so it is
+importable as `gnuradio.soarr.<block>`. See
 [ADR-0008](adr/0008-python-folders-follow-the-grc-tree.md).
 
 **Rename table** (applied — kept here as the historical old→new mapping,

@@ -28,13 +28,6 @@ list(APPEND soarr_python_files python_bindings.cc)
 
 gr_pybind_make_oot(soarr ../../.. gr::soarr "${soarr_python_files}")
 
-# copy bindings extension for use in QA test module
-add_custom_command(
-    TARGET soarr_python
-    POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:soarr_python>
-            ${PROJECT_BINARY_DIR}/test_modules/gnuradio/soarr/)
-
 install(
     TARGETS soarr_python
     DESTINATION ${GR_PYTHON_DIR}/gnuradio/soarr

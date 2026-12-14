@@ -1,11 +1,7 @@
 {
     "python-envs.defaultEnvManager": "ms-python.python:conda",
     "python-envs.defaultPackageManager": "ms-python.python:conda",
-    "python.analysis.extraPaths": [
-        "build/test_modules"
-    ],
     "cmake.useCMakePresets": "always",
-    "cmake.ctest.testExplorerIntegrationEnabled": false,
     "python.testing.pytestArgs": [
         "python/soarr"
     ],
