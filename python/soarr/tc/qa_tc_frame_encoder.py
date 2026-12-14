@@ -13,7 +13,8 @@ from Crypto.Hash import CMAC
 from gnuradio import blocks, gr, gr_unittest
 import pmt
 
-from gnuradio.soarr import bch_encoder, encapsulation_header, key_database, lfsr_scrambler, tc_frame_encoder
+from gnuradio.soarr import (bch_encoder, encapsulation_header, key_database, lfsr_scrambler, tc_frame_encoder,
+                            tc_segmenter)
 from gnuradio.soarr.common import encapsulation_packet
 from gnuradio.soarr.common.db_client import TEST_AUTH_KEY, TEST_CRYPT_KEY
 
@@ -84,8 +85,8 @@ class qa_tc_frame_encoder(gr_unittest.TestCase):
         self.assertEqual(cltu, _cltu(frame))
 
     # The whole TX path from hierarchical blocks, recomputed bit for bit:
-    # encapsulation, TC header, AES-CTR, SDLS header, CMAC over all of it,
-    # FECF, CLTU.
+    # encapsulation, segment header, TC header, AES-CTR, SDLS header, CMAC
+    # over all of it, FECF, CLTU.
     def test_002_full_tx_path(self):
         nonce = bytes(range(1, 9))
         payload = bytes([0xDE, 0xAD, 0xBE, 0xEF])
@@ -97,13 +98,15 @@ class qa_tc_frame_encoder(gr_unittest.TestCase):
         meta = pmt.dict_add(pmt.make_dict(), pmt.intern("telecommand"), pmt.dict_add(pmt.make_dict(), pmt.intern("tc_header"), tc))
         meta = pmt.dict_add(meta, pmt.intern("sdls"), pmt.dict_add(pmt.make_dict(), pmt.intern("security_header"), header))
 
-        keys, encap, encoder = key_database(role="tx"), encapsulation_header(), tc_frame_encoder(nonce=nonce)
+        encap, segmenter = encapsulation_header(), tc_segmenter()
+        keys, encoder = key_database(role="tx"), tc_frame_encoder(nonce=nonce)
         tb = gr.top_block()
-        tb.msg_connect((keys, "out"), (encap, "in"))
-        tb.msg_connect((encap, "out"), (encoder, "in"))
+        tb.msg_connect((encap, "out"), (segmenter, "in"))
+        tb.msg_connect((segmenter, "out"), (keys, "in"))
+        tb.msg_connect((keys, "out"), (encoder, "in"))
         source = blocks.message_strobe(pmt.cons(meta, pmt.init_u8vector(len(payload), list(payload))), 50)
         sink = blocks.message_debug()
-        tb.msg_connect((source, "strobe"), (keys, "in"))
+        tb.msg_connect((source, "strobe"), (encap, "in"))
         tb.msg_connect((encoder, "out"), (sink, "store"))
         tb.start()
         for _ in range(300):
@@ -119,7 +122,7 @@ class qa_tc_frame_encoder(gr_unittest.TestCase):
         packet = encapsulation_packet.header_for_payload(len(payload)) + payload
         ciphertext = AES.new(bytes.fromhex(TEST_CRYPT_KEY), AES.MODE_CTR, nonce=nonce + counter.to_bytes(4, "big"),
                              initial_value=0).encrypt(packet)
-        data = (1).to_bytes(2, "big") + counter.to_bytes(4, "big") + ciphertext
+        data = b"\xC0" + (1).to_bytes(2, "big") + counter.to_bytes(4, "big") + ciphertext
         frame = _tc_header(len(data) + 16) + data
         cmac = CMAC.new(bytes.fromhex(TEST_AUTH_KEY), ciphermod=AES)
         cmac.update(frame)

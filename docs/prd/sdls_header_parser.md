@@ -19,7 +19,7 @@ TM: digital.crc_check.ok → sdls_header_parser → key_database (role "rx") →
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `in` | input | PDU: `(metadata_dict . u8vector)`, a received transfer frame, FECF checked and removed. | `pmt.cons({}, u8vector(21 55 10 4e 00 ‖ 00 01 00 00 00 2a ‖ …))` |
+| `in` | input | PDU: `(metadata_dict . u8vector)`, a received transfer frame, FECF checked and removed. | `pmt.cons({}, u8vector(21 55 10 4f 00 c0 ‖ 00 01 00 00 00 2a ‖ …))` |
 | `out` | output | The same frame; metadata plus `scid`, `vcid` (int) and `sdls.security_header` with `spi`, `security_param_index` (int, the same value). | `pmt.cons({scid: 341, vcid: 4, sdls: {security_header: {spi: 1, …}}}, u8vector(same frame))` |
 
 ## Parameters

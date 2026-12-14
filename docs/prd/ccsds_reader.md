@@ -13,15 +13,15 @@ RX chain, after the security layer, which needs the whole frame:
 
 ```
 sdls_process.out → ccsds_reader.ccsds      (without SDLS: tc_frame_decoder.out)
-ccsds_reader.debug → encapsulation_parser.in
+ccsds_reader.debug → tc_reassembler.in
 ```
 
 ## Message ports
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `ccsds` | input | PDU: `(metadata_dict . u8vector)`, one TC transfer frame without FECF, MAC and security header. | `pmt.cons({}, u8vector(21 55 48 38 00 ‖ data))` |
-| `debug` | output | PDU: the data field; metadata plus `telecommand.tc_header` with `tfvn`, `bypass_flag`, `control_flag`, `reserve`, `scid`, `vcid`, `frame_length`, `fsn` (int). Despite its name this is the block's regular output. | `pmt.cons({telecommand: {tc_header: {scid: 341, vcid: 18, …}}}, u8vector(data))` |
+| `ccsds` | input | PDU: `(metadata_dict . u8vector)`, one TC transfer frame without FECF, MAC and security header. | `pmt.cons({}, u8vector(21 55 48 39 00 ‖ c0 ‖ data))` |
+| `debug` | output | PDU: the data field, segment header included; metadata plus `telecommand.tc_header` with `tfvn`, `bypass_flag`, `control_flag`, `reserve`, `scid`, `vcid`, `frame_length`, `fsn` (int). Despite its name this is the block's regular output. | `pmt.cons({telecommand: {tc_header: {scid: 341, vcid: 18, …}}}, u8vector(c0 ‖ data))` |
 
 ## Parameters
 
@@ -29,7 +29,8 @@ None.
 
 ## Behavior / edge cases / current error handling
 
-The data field is everything after the 5-byte header. `frame_length` is
+The data field is everything after the 5-byte header, so it starts with the
+segment header, which [tc_reassembler](tc_reassembler.md) reads. `frame_length` is
 published as transmitted, so with SDLS it counts bytes that are gone by
 now; `ccsds_receiver` has used it to cut the frame, and nothing here
 depends on it. The flags and the sequence number are published, not

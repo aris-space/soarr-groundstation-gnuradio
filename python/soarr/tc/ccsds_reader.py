@@ -51,7 +51,8 @@ class ccsds_reader(gr.basic_block):
                 TC transfer frame without FECF and SDLS fields.
 
         Publishes:
-            "debug" (pmt_pair): the frame's data field, and the metadata
+            "debug" (pmt_pair): the frame's data field, Segment Header
+                included (see tc_reassembler), and the metadata
                 plus telecommand.tc_header: tfvn, bypass_flag, control_flag,
                 reserve, scid, vcid, frame_length (as transmitted) and fsn
                 (int).

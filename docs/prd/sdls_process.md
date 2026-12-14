@@ -13,7 +13,7 @@ for the hierarchical block rule.
 ## Pipeline position
 
 ```
-TC: tc_frame_decoder → key_database (role "rx") → sdls_process → ccsds_reader → encapsulation_parser
+TC: tc_frame_decoder → key_database (role "rx") → sdls_process → ccsds_reader → tc_reassembler → encapsulation_parser
 TM: sdls_header_parser → key_database (role "rx") → sdls_process → tm_frame_decoder → encapsulation_parser
 ```
 

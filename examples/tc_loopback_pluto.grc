@@ -254,7 +254,7 @@ blocks:
     bus_source: false
     bus_structure: null
     coordinate:
-    - 2328
+    - 2536
     - 1328.0
     rotation: 0
     state: enabled
@@ -724,7 +724,7 @@ blocks:
     bus_source: false
     bus_structure: null
     coordinate:
-    - 1304
+    - 832
     - 140.0
     rotation: 0
     state: enabled
@@ -924,7 +924,7 @@ blocks:
     bus_source: false
     bus_structure: null
     coordinate:
-    - 832
+    - 1312
     - 144.0
     rotation: 0
     state: enabled
@@ -1046,6 +1046,44 @@ blocks:
     bus_source: false
     bus_structure: null
     coordinate:
+    - 2296
+    - 1348.0
+    rotation: 0
+    state: enabled
+- name: soarr_tc_segmenter_0
+  id: soarr_tc_segmenter
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    map_id: '0'
+    max_frame_length: '256'
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    sdls_service: '"authentication"'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 1072
+    - 144.0
+    rotation: 0
+    state: enabled
+- name: soarr_tc_reassembler_0
+  id: soarr_tc_reassembler
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    map_id: '0'
+    maxoutbuf: '0'
+    minoutbuf: '0'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
     - 2096
     - 1348.0
     rotation: 0
@@ -1098,11 +1136,15 @@ connections:
   - '0'
 - - soarr_data_creator_0
   - out
-  - soarr_key_database_0
-  - in
-- - soarr_key_database_0
-  - out
   - soarr_encapsulation_header_0
+  - in
+- - soarr_encapsulation_header_0
+  - out
+  - soarr_tc_segmenter_0
+  - in
+- - soarr_tc_segmenter_0
+  - out
+  - soarr_key_database_0
   - in
 - - iio_pluto_source_0
   - '0'
@@ -1132,7 +1174,7 @@ connections:
   - '0'
   - iio_pluto_sink_0
   - '0'
-- - soarr_encapsulation_header_0
+- - soarr_key_database_0
   - out
   - soarr_tc_frame_encoder_0
   - in
@@ -1154,6 +1196,10 @@ connections:
   - ccsds
 - - soarr_ccsds_reader_0
   - debug
+  - soarr_tc_reassembler_0
+  - in
+- - soarr_tc_reassembler_0
+  - out
   - soarr_encapsulation_parser_0
   - in
 

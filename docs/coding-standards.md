@@ -6,7 +6,7 @@ decided it."
 
 All three rules below — snake_case naming, catch-log-drop message
 handlers, and the docstring/PMT-shape convention — are applied across all
-33 blocks. Per-block detail lives in [prd/](prd/).
+35 blocks. Per-block detail lives in [prd/](prd/).
 
 ## Block naming
 
@@ -91,7 +91,8 @@ async message-handler thread this rule targets.
   `bch_decoder`, `lfsr_descrambler`, `ccsds_receiver`,
   `tm_randomizer` (which on RX sees data straight after the ASM), and
   `tm_frame_decoder` (right after the channel decoder, where lost frames
-  and broken packets come from the link).
+  and broken packets come from the link). Also `tc_reassembler`: its frames
+  are verified, but what it misses was lost on the link.
 - `error` — everything else. Once a frame has passed its FECF check, malformed
   input downstream is no longer plausibly channel noise.
 

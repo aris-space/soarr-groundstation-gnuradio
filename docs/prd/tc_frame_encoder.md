@@ -15,7 +15,7 @@ block rule.
 TX chain, in place of the six blocks:
 
 ```
-encapsulation_header.out → tc_frame_encoder.in
+tc_segmenter.out → key_database (role "tx") → tc_frame_encoder.in
 tc_frame_encoder.out → plop_modulator.in (or cltu_burst_builder.in)
 ```
 
@@ -27,7 +27,7 @@ and custom chains.
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `in` | input | PDU: `(metadata_dict . data_field_u8vector)`, as `tc_primary_header` takes it: `scid`/`vcid` optional, top level or nested (see [tc_primary_header.md](tc_primary_header.md)); with SDLS also the service, keys, `spi` and `sdls_counter` from the Key Database (see [sdls_apply.md](sdls_apply.md)). | `pmt.cons({telecommand: {tc_header: {scid: 341, …}}}, u8vector(data_field))` |
+| `in` | input | PDU: `(metadata_dict . data_field_u8vector)`, the data field starting with its segment header ([tc_segmenter.md](tc_segmenter.md)), as `tc_primary_header` takes it: `scid`/`vcid` optional, top level or nested (see [tc_primary_header.md](tc_primary_header.md)); with SDLS also the service, keys, `spi` and `sdls_counter` from the Key Database (see [sdls_apply.md](sdls_apply.md)). | `pmt.cons({telecommand: {tc_header: {scid: 341, …}}}, u8vector(data_field))` |
 | `out` | output | PDU: `(metadata_dict . cltu_u8vector)` — start sequence, BCH codewords, tail sequence (see [cltu_framer.md](cltu_framer.md)). | `pmt.cons({…}, u8vector(EB90 ‖ codewords ‖ C5C5C5C5C5C5C579))` |
 
 ## Parameters
@@ -71,7 +71,7 @@ None currently.
   independently (header from its bit fields, FECF computed in the test as
   CRC-16/CCITT-FALSE, then scrambled, BCH-encoded and wrapped)
   (`test_001`), and the whole TX path from hierarchical blocks —
-  `key_database` → `encapsulation_header` → this block —
+  `encapsulation_header` → `tc_segmenter` → `key_database` → this block —
   recomputed bit for bit, with AES-CTR and CMAC from pycryptodome
   (`test_002`), both in a running flowgraph, and invalid settings raising
   (`test_003`).

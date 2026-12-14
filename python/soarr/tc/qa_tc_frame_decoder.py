@@ -12,7 +12,7 @@ from gnuradio import blocks, gr, gr_unittest
 import pmt
 
 from gnuradio.soarr import (ccsds_reader, encapsulation_header, encapsulation_parser, key_database, sdls_process,
-                            tc_frame_decoder, tc_frame_encoder)
+                            tc_frame_decoder, tc_frame_encoder, tc_reassembler, tc_segmenter)
 from gnuradio.soarr.tc.qa_tc_frame_encoder import _cltu, _crc16_ccitt_false, _tc_header
 
 SCID, VCID = 0x155, 0x12
@@ -107,12 +107,13 @@ class qa_tc_frame_decoder(gr_unittest.TestCase):
                 tx = gr.top_block()
                 source = blocks.message_strobe(pmt.cons(meta, pmt.init_u8vector(len(payload), list(payload))), 50)
                 tx_keys = key_database(role="tx", service=service)
-                encap, encoder = encapsulation_header(), tc_frame_encoder(nonce=nonce)
+                encap, segmenter, encoder = encapsulation_header(), tc_segmenter(), tc_frame_encoder(nonce=nonce)
                 tx_keys.store._db[str(SCID)]["1"]["sdls_counter"] = 2**31 + 5  # more than a PMT long holds on Windows
                 cltus = blocks.message_debug()
-                tx.msg_connect((source, "strobe"), (tx_keys, "in"))
-                tx.msg_connect((tx_keys, "out"), (encap, "in"))
-                tx.msg_connect((encap, "out"), (encoder, "in"))
+                tx.msg_connect((source, "strobe"), (encap, "in"))
+                tx.msg_connect((encap, "out"), (segmenter, "in"))
+                tx.msg_connect((segmenter, "out"), (tx_keys, "in"))
+                tx.msg_connect((tx_keys, "out"), (encoder, "in"))
                 tx.msg_connect((encoder, "out"), (cltus, "store"))
                 tx.start()
                 _wait(cltus, 1)
@@ -122,12 +123,14 @@ class qa_tc_frame_decoder(gr_unittest.TestCase):
 
                 rx = gr.top_block()
                 chain = [key_database(role="rx", service=service), sdls_process(nonce)]
-                decoder, reader, parser, sink = tc_frame_decoder(), ccsds_reader(), encapsulation_parser(), blocks.message_debug()
+                decoder, reader, reassembler = tc_frame_decoder(), ccsds_reader(), tc_reassembler()
+                parser, sink = encapsulation_parser(), blocks.message_debug()
                 rx.connect(_bit_stream(rx, [cltu]), decoder)
                 rx.msg_connect((decoder, "out"), (chain[0], "in"))
                 rx.msg_connect((chain[0], "out"), (chain[1], "in"))
                 rx.msg_connect((chain[1], "out"), (reader, "ccsds"))
-                rx.msg_connect((reader, "debug"), (parser, "in"))
+                rx.msg_connect((reader, "debug"), (reassembler, "in"))
+                rx.msg_connect((reassembler, "out"), (parser, "in"))
                 rx.msg_connect((parser, "out"), (sink, "store"))
                 rx.start()
                 _wait(sink, 1)

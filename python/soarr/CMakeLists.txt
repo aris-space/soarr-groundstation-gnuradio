@@ -60,6 +60,8 @@ gr_python_install(FILES tc/__init__.py
     tc/cltu_deframer.py
     tc/bch_encoder.py
     tc/lfsr_scrambler.py
+    tc/tc_segmenter.py
+    tc/tc_reassembler.py
     tc/tc_primary_header.py
     tc/ccsds_reader.py
     tc/bch_decoder.py

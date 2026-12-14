@@ -231,7 +231,7 @@ blocks:
     bus_source: false
     bus_structure: null
     coordinate:
-    - 2368
+    - 2576
     - 1192.0
     rotation: 0
     state: enabled
@@ -790,6 +790,24 @@ blocks:
     bus_source: false
     bus_structure: null
     coordinate:
+    - 2336
+    - 1212.0
+    rotation: 0
+    state: enabled
+- name: soarr_tc_reassembler_0
+  id: soarr_tc_reassembler
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    map_id: '0'
+    maxoutbuf: '0'
+    minoutbuf: '0'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
     - 2136
     - 1212.0
     rotation: 0
@@ -870,6 +888,10 @@ connections:
   - ccsds
 - - soarr_ccsds_reader_0
   - debug
+  - soarr_tc_reassembler_0
+  - in
+- - soarr_tc_reassembler_0
+  - out
   - soarr_encapsulation_parser_0
   - in
 

@@ -24,8 +24,8 @@ def _meta(**keys):
 class qa_sdls_frame(gr_unittest.TestCase):
 
     def test_001_header_bytes(self):
-        tc = bytes.fromhex("2155480900")
-        self.assertEqual(sdls_frame.header_bytes(tc + bytes(3), "tc"), 5)
+        tc = bytes.fromhex("2155480900C0")  # segment header included
+        self.assertEqual(sdls_frame.header_bytes(tc + bytes(3), "tc"), 6)
         tm = bytes.fromhex("155200001800")
         self.assertEqual(sdls_frame.header_bytes(tm + bytes(3), "tm"), 6)
         # Secondary header flag set; its first byte gives its length minus 1.
@@ -33,7 +33,7 @@ class qa_sdls_frame(gr_unittest.TestCase):
         self.assertEqual(sdls_frame.header_bytes(tm_secondary + bytes(3), "tm"), 6 + 7)
 
     def test_002_frames_shorter_than_their_headers_raise(self):
-        for frame, frame_type in ((bytes(4), "tc"), (bytes(5), "tm"),
+        for frame, frame_type in ((bytes(5), "tc"), (bytes(5), "tm"),
                                   (bytes.fromhex("155200009800") + bytes([6]) + b"HB9", "tm")):
             with self.assertRaises(ValueError):
                 sdls_frame.header_bytes(frame, frame_type)

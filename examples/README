@@ -31,9 +31,12 @@ transmit power is set as TX Attenuation (dB, 0 = full power); the receiver
 uses the PlutoSDR's slow-attack AGC. Any other SDR works too: swap the
 PlutoSDR Sink/Source for its blocks at the same sample rate.
 
-The flowgraphs are built from the hierarchical blocks: Key Database,
-and TC Frame Encoder on TX; TC Frame Decoder, Key Database and SDLS Process
-on RX. Each hides a fixed chain of the individual blocks,
+On TX, Encapsulation Header Adder and TC Segmenter turn the payload into
+frames of at most 256 bytes (the 256-byte test payload takes two); on RX, TC
+Reassembler joins them again and drops a packet that misses a frame.
+
+The rest is built from the hierarchical blocks: Key Database and TC Frame
+Encoder on TX; TC Frame Decoder, Key Database and SDLS Process on RX. Each hides a fixed chain of the individual blocks,
 which stay in the block tree for debugging (see docs/architecture.md).
 
 The PlutoSDR transmitters and tc_loopback_plop_sim.grc end in TC PLOP Modulator,

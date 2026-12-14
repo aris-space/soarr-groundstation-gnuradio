@@ -9,14 +9,16 @@
 """What the SDLS blocks share: the layout of a secured transfer frame
 (CCSDS 355.0-B-2, figures 5-1 and 5-2) and the PDU fields they read.
 
-    TC  primary header (5) | security header | data | MAC | FECF
+    TC  primary header (5) | segment header (1) | security header | data
+        | MAC | FECF
     TM  primary header (6) | secondary header (0-64) | security header
         | data | MAC | FECF
 
 The service of the frame's SPI decides what is there: "none" has only the
 SPI and no MAC, the others SPI, counter and MAC. The blocks take and return
 whole frames without the FECF, which is added after and removed before
-them. The MAC covers everything in front of it.
+them. The MAC covers everything in front of it. Every TC frame has a
+segment header (tc_segmenter); it is neither encrypted nor optional here.
 """
 
 import pmt
@@ -33,6 +35,8 @@ MAC_BYTES = 16
 KEY_BYTES = 32  # AES-256
 
 TC_PRIMARY_HEADER_BYTES = 5
+TC_SEGMENT_HEADER_BYTES = 1
+TC_HEADER_BYTES = TC_PRIMARY_HEADER_BYTES + TC_SEGMENT_HEADER_BYTES
 TC_FRAME_LENGTH_MAX = 0x3FF  # the 10-bit field: total length - 1
 TM_PRIMARY_HEADER_BYTES = 6
 
@@ -98,15 +102,15 @@ def header_bytes(frame: bytes, frame_type: str) -> int:
         frame_type (str): "tc" or "tm".
 
     Returns:
-        int: the length of the frame's own headers - where the security
-            header goes or is.
+        int: the length of the frame's own headers, a TC frame's segment
+            header included - where the security header goes or is.
 
     Raises:
         ValueError: the frame is shorter than its headers, or a TM frame
             has an Operational Control Field, which the SDLS blocks don't
             support (it would follow the MAC).
     """
-    length = TC_PRIMARY_HEADER_BYTES if frame_type == TC else TM_PRIMARY_HEADER_BYTES
+    length = TC_HEADER_BYTES if frame_type == TC else TM_PRIMARY_HEADER_BYTES
     if frame_type == TM and len(frame) > length:
         if frame[1] & 1:
             raise ValueError("a TM frame with an Operational Control Field can't be secured")

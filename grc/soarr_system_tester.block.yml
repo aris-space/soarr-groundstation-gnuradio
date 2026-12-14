@@ -51,7 +51,7 @@ documentation: |-
 
   Ports:
   - start: any message starts a new test packet.
-  - original: the payload as generated (reference).
+  - original: the payload as generated (reference), with the counter it is sent with: from Key Database (TX) through a second TC Reassembler and Encapsulation Parser.
   - transmitted: the payload as sent (reference if original is missing).
   - received: the payload as received back.
   - trigger: requests the next payload, e.g. from data_creator's ping.

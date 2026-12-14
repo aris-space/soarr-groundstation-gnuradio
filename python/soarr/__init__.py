@@ -10,16 +10,16 @@
 gr-soarr: CCSDS Telecommand (TC) uplink blocks for the ARIS SOARR ground
 station.
 
-TX chain: inject_db -> encapsulation_header -> sdls_encryption ->
-sdls_authentication -> sdls_header -> tc_primary_header ->
+TX chain: encapsulation_header -> tc_segmenter -> inject_db ->
+tc_primary_header -> sdls_encryption -> sdls_header -> sdls_authentication ->
 (digital.crc_append) -> lfsr_scrambler -> bch_encoder -> cltu_framer -> plop_modulator (BPSK to the
 SDR, PLOP-1 bursts or PLOP-2 continuous carrier, switchable at runtime).
 cltu_burst_builder and acquisition_idle_sequencer are byte-level
 alternatives for use with GNU Radio's own modulators.
 
 RX chain: cltu_deframer -> ccsds_receiver -> (digital.crc_check) ->
-ccsds_reader -> inject_db -> sdls_authentication_verify -> sdls_decryption ->
-encapsulation_parser.
+sdls_header_parser -> inject_db -> sdls_authentication_verify ->
+sdls_decryption -> ccsds_reader -> tc_reassembler -> encapsulation_parser.
 
 inject_db fetches keys and counters from db_client; data_creator and
 system_tester support loopback testing. See docs/architecture.md.
@@ -53,6 +53,8 @@ from .tc.cltu_framer import cltu_framer
 from .tc.plop_modulator import plop_modulator
 from .tc.bch_encoder import bch_encoder
 from .tc.lfsr_scrambler import lfsr_scrambler
+from .tc.tc_segmenter import tc_segmenter
+from .tc.tc_reassembler import tc_reassembler
 from .tc.tc_primary_header import tc_primary_header
 from .tc.ccsds_reader import ccsds_reader
 from .tc.bch_decoder import bch_decoder

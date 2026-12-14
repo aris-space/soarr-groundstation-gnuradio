@@ -30,6 +30,7 @@ flowchart LR
     dbClient["db_client"]
     Injectdb["inject_db"]
     encapsulationHeader["encapsulation_header"]
+    tcSegmenter["tc_segmenter"]
     sdlsEncryption["sdls_encryption"]
     sdlsAuthentication["sdls_authentication"]
     sdlsHeader["sdls_header"]
@@ -43,10 +44,11 @@ flowchart LR
     pduToStream["pdu_to_tagged_stream (stock block)"]
     aqusitionIdleSequencer["acquisition_idle_sequencer (stream block)"]
 
-    dataCreator -- "test payload" --> Injectdb
+    dataCreator -- "test payload" --> encapsulationHeader
+    encapsulationHeader --> tcSegmenter
+    tcSegmenter -- "one PDU per frame" --> Injectdb
     Injectdb -. "db_call / db_callback (key/SPI lookup)" .-> dbClient
-    Injectdb -- out --> encapsulationHeader
-    encapsulationHeader --> tcPrimaryHeader
+    Injectdb -- out --> tcPrimaryHeader
     tcPrimaryHeader --> sdlsEncryption
     sdlsEncryption --> sdlsHeader
     sdlsHeader --> sdlsAuthentication
@@ -62,9 +64,14 @@ flowchart LR
 
 `db_client` is a query/response side-channel off `inject_db` (`db_call`/
 `db_callback` ports) — not a parallel input into the main chain. Only
-`inject_db`'s `out` port feeds `encapsulation_header`. This instance runs
+`inject_db`'s `out` port feeds `tc_primary_header`. This instance runs
 with `role="tx"`: the database assigns the SDLS counter, replacing any the
 payload source set.
+
+`tc_segmenter` splits a packet that doesn't fit into one frame (256 bytes
+at most) and puts a Segment Header in front of every portion. It comes
+before `inject_db`, so every frame gets a counter of its own. See
+[tc_segmenter](prd/tc_segmenter.md).
 
 SDLS works on the transfer frame, after its primary header is built: the
 data field is encrypted, the security header inserted, and the MAC computed
@@ -127,6 +134,7 @@ flowchart LR
     dbClientRx["db_client (RX instance)"]
     sdlsAuthenticationVerify["sdls_authentication_verify"]
     sdlsDecryption["sdls_decryption"]
+    tcReassembler["tc_reassembler"]
     encapsulationParser["encapsulation_parser"]
 
     bchDecoder["bch_decoder"]
@@ -140,7 +148,8 @@ flowchart LR
     InjectdbRx --> sdlsAuthenticationVerify
     sdlsAuthenticationVerify --> sdlsDecryption
     sdlsDecryption --> ccsdsReader
-    ccsdsReader -- "debug (its real output port)" --> encapsulationParser
+    ccsdsReader -- "debug (its real output port)" --> tcReassembler
+    tcReassembler -- "complete packets" --> encapsulationParser
 
     cltuDeframer -.-> bchDecoder
     bchDecoder -.-> lfsrDescrambler
@@ -166,6 +175,10 @@ replaced by the RX database's.
 
 `ccsds_reader` parses the primary header only after SDLS, from the verified
 frame. Its output port is named `debug`, but it is its real, only output.
+
+`tc_reassembler` joins the segments of a packet again. Lost frames are not
+sent again, so a packet that misses one is dropped as a whole; the SDLS
+counters show the gap. See [tc_reassembler](prd/tc_reassembler.md).
 
 The dashed `cltu_deframer → bch_decoder → lfsr_descrambler` path (bottom)
 is a separate, standalone GRC-wireable chain, exercised only by
@@ -220,9 +233,10 @@ flowgraphs are built from them:
 | `tc_frame_decoder` | `digital.correlate_access_code_tag_bb` → `cltu_deframer` → `ccsds_receiver` → `digital.crc_check` → `sdls_header_parser` |
 | `sdls_process` | `sdls_authentication_verify` → `sdls_decryption` |
 
-So the TX chain reads `data_creator → key_database → encapsulation_header
-→ tc_frame_encoder → plop_modulator`, and the RX chain `tc_frame_decoder →
-key_database → sdls_process → ccsds_reader → encapsulation_parser`.
+So the TX chain reads `data_creator → encapsulation_header → tc_segmenter →
+key_database → tc_frame_encoder → plop_modulator`, and the RX chain
+`tc_frame_decoder → key_database → sdls_process → ccsds_reader →
+tc_reassembler → encapsulation_parser`.
 
 ## Ground-tooling (not signal chain)
 
@@ -231,8 +245,7 @@ key_database → sdls_process → ccsds_reader → encapsulation_parser`.
   sit inline in either chain and has no per-block error-signal port to
   depend on.
 - **`data_creator`** — synthetic payload generator at the start of the
-  TX chain: it feeds `inject_db`, which adds the keys and counters from
-  `db_client`.
+  TX chain: it feeds `encapsulation_header`.
 
 ## Known gaps
 

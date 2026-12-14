@@ -1,0 +1,35 @@
+id: soarr_tc_reassembler
+label: TC Reassembler
+category: '[Soarr]/TC (Telecommand)/Frame'
+
+templates:
+  imports: from gnuradio import soarr
+  make: soarr.tc_reassembler(${map_id})
+
+parameters:
+- id: map_id
+  label: MAP ID
+  dtype: int
+  default: 0
+
+asserts:
+- ${ 0 <= map_id <= 63 }
+
+inputs:
+- label: in
+  domain: message
+
+outputs:
+- label: out
+  domain: message
+
+documentation: |-
+  Removes the segment header of TC frames and joins the portions of a packet that TC Segmenter split over several frames (CCSDS 232.0-B-4).
+
+  Only complete packets come out. If a frame of a packet is lost, which shows in a gap of the SDLS counter, the whole packet is dropped with a warning. Frames with another MAP ID are dropped.
+
+  Ports:
+  - in: data field of one TC frame per PDU, from TC Frame Parser.
+  - out: one complete packet per PDU with the metadata of its first frame, for Encapsulation Parser.
+
+file_format: 1

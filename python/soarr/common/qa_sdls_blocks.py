@@ -31,10 +31,10 @@ DATA = bytes(range(100, 150))  # four AES blocks
 NONE, AUTHENTICATION, BOTH = SERVICES = ("none", "authentication", "authenticated_encryption")
 
 # Headers as they leave the frame encoders, and as they go out with SDLS.
-TC_HEADER = bytes.fromhex("21554838") + b"\x00"  # length field 5 + 50 + 2 - 1 = 0x38
-TC_SECURED = bytes.fromhex("2155484E") + b"\x00"  # + 22 = 0x4E
-TC_WITHOUT_MAC = bytes.fromhex("2155483E") + b"\x00"  # between sdls_header and sdls_authentication: + 6
-TC_SPI_ONLY = bytes.fromhex("2155483A") + b"\x00"  # + 2
+TC_HEADER = bytes.fromhex("2155483900C0")  # length field 6 + 50 + 2 - 1 = 0x39, segment header C0
+TC_SECURED = bytes.fromhex("2155484F00C0")  # + 22 = 0x4F
+TC_WITHOUT_MAC = bytes.fromhex("2155483F00C0")  # between sdls_header and sdls_authentication: + 6
+TC_SPI_ONLY = bytes.fromhex("2155483B00C0")  # + 2
 TM_HEADER = bytes.fromhex("155407089800") + bytes([6]) + b"HB9XYZ"  # SCID 0x155, VCID 2, counts 7 and 8, secondary header
 HEADERS = {"tc": (TC_HEADER, TC_SECURED), "tm": (TM_HEADER, TM_HEADER)}
 
@@ -56,7 +56,7 @@ def secured(frame_type, service=BOTH):
 def without_mac(frame_type, service=BOTH):
     """The frame as it leaves sdls_header."""
     frame = secured(frame_type, service)[:-16]
-    return TC_WITHOUT_MAC + frame[5:] if frame_type == "tc" else frame
+    return TC_WITHOUT_MAC + frame[6:] if frame_type == "tc" else frame
 
 
 def metadata(**replace):
@@ -143,7 +143,7 @@ class qa_sdls_blocks(gr_unittest.TestCase):
         keystream_blocks = []
         for counter in (0, 1, 2, 2**31, 2**32 - 1):
             _, frame = self._one(sdls_encryption(NONCE), pdu(TC_HEADER + bytes(64), metadata(sdls_counter=pmt.from_uint64(counter))))
-            keystream_blocks += [frame[i:i + 16] for i in range(5, 69, 16)]
+            keystream_blocks += [frame[i:i + 16] for i in range(6, 70, 16)]
         self.assertEqual(len(set(keystream_blocks)), 20)
 
     # SPI and counter are also found where inject_db puts them.
@@ -157,8 +157,8 @@ class qa_sdls_blocks(gr_unittest.TestCase):
     # A frame that fits without SDLS but not with it: 1002 + 22 + 2 bytes.
     def test_005_tc_frame_too_long_with_sdls_is_dropped(self):
         length = 1002 + 2 - 1
-        header = TC_HEADER[:2] + bytes([0x48 | (length >> 8), length & 0xFF, 0])
-        (with_header,) = call(sdls_header(), pdu(header + bytes(997)))
+        header = TC_HEADER[:2] + bytes([0x48 | (length >> 8), length & 0xFF, 0, 0xC0])
+        (with_header,) = call(sdls_header(), pdu(header + bytes(996)))
         self.assertEqual(call(sdls_authentication(), pdu(with_header[1])), [])
 
     # --- receiving -------------------------------------------------------
@@ -188,7 +188,7 @@ class qa_sdls_blocks(gr_unittest.TestCase):
             meta = metadata(sdls_service=pmt.intern(service), crypt_key=pmt.PMT_NIL)
             self.assertEqual(self._one(sdls_decryption(), pdu(frame, meta))[1], header + DATA)
 
-    # The MAC covers every byte of a TC frame - primary header, security
+    # The MAC covers every byte of a TC frame - primary, segment and security
     # header, data - and of a TM frame all but the master channel count.
     def test_008_any_changed_byte_is_detected(self):
         for frame_type in HEADERS:
@@ -232,8 +232,8 @@ class qa_sdls_blocks(gr_unittest.TestCase):
     # Long enough for the frame's own headers, too short for the next field.
     def test_012_truncated_frames_are_dropped(self):
         frame = secured("tc")
-        for block, length in ((sdls_authentication(), 10), (sdls_header_parser(), 6),
-                              (sdls_authentication_verify(), 26), (sdls_decryption(), 10)):
+        for block, length in ((sdls_authentication(), 11), (sdls_header_parser(), 7),
+                              (sdls_authentication_verify(), 27), (sdls_decryption(), 11)):
             self.assertEqual(call(block, pdu(frame[:length])), [], type(block).__name__)
 
     def test_013_missing_or_invalid_metadata_is_dropped(self):

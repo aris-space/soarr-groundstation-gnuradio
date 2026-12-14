@@ -10,10 +10,10 @@ parsed header fields as metadata. The RX counterpart of
 
 ## Pipeline position
 
-RX chain, after SDLS verification and decryption:
+RX chain, after SDLS verification and decryption, with the complete packets:
 
 ```
-sdls_decryption.out → encapsulation_parser.in
+tc_reassembler.out (TC) or tm_frame_decoder.out (TM) → encapsulation_parser.in
 encapsulation_parser.out → (application)
 ```
 

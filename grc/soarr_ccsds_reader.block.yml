@@ -19,6 +19,6 @@ documentation: |-
 
   Ports:
   - ccsds: one transfer frame per PDU without FECF, from SDLS Process, or straight from TC Frame Decoder without SDLS.
-  - debug: the data field, for Encapsulation Parser. Despite its name this is the block's regular output.
+  - debug: the data field, segment header included, for TC Reassembler. Despite its name this is the block's regular output.
 
 file_format: 1

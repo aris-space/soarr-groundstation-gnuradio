@@ -5,7 +5,7 @@ CCSDS Telecommand (TC) uplink for ARIS's SOARR mission: encode, secure,
 frame, and transmit a telecommand on TX, and detect, correct, verify, and
 decrypt it again on RX.
 
-All 33 blocks are pure Python and appear in GNU Radio Companion under the
+All 35 blocks are pure Python and appear in GNU Radio Companion under the
 **[Soarr]** category: TC (Telecommand), by function (Frame, Randomizer,
 BCH, CLTU, PLOP), TM (Telemetry), by function (Frame, Randomizer, CADU),
 Common (shared by TC and TM: SDLS, Encapsulation, Key Database, Burst),
@@ -16,6 +16,9 @@ and Utilities.
 - **CCSDS layering end to end** — encapsulation packet (CCSDS 133.1-B),
   TC transfer frame (CCSDS 232.0-B), pseudo-randomization, BCH (63,56)
   coding and CLTU framing (CCSDS 231.0-B).
+- **Segmentation** — packets longer than a TC frame are split over several
+  (CCSDS 232.0-B segment header) and joined again; a packet that misses a
+  frame is dropped as a whole.
 - **SDLS security** (CCSDS 355.0-B-2) — AES-256-CTR encryption of the
   frame's data, AES-CMAC authentication of the whole frame, and the SDLS
   security header (SPI + counter), on TC and TM frames.
@@ -38,8 +41,9 @@ and Utilities.
 
 ```mermaid
 flowchart LR
-    db["db_client"] -. keys / counters .- inj["inject_db"]
-    inj --> enc["encapsulation_header"] --> tc["tc_primary_header"]
+    enc["encapsulation_header"] --> seg["tc_segmenter"] --> inj["inject_db"]
+    db["db_client"] -. keys / counters .- inj
+    inj --> tc["tc_primary_header"]
     tc --> crypt["sdls_encryption"] --> sh["sdls_header"]
     sh --> auth["sdls_authentication"] --> crc["crc_append (GNU Radio)"]
     crc --> scr["lfsr_scrambler"] --> bch["bch_encoder"]
@@ -54,7 +58,7 @@ flowchart LR
     crc --> sp["sdls_header_parser"] --> inj["inject_db"]
     db["db_client"] -. keys / counters .- inj
     inj --> ver["sdls_authentication_verify"] --> dec["sdls_decryption"]
-    dec --> rd["ccsds_reader"] --> par["encapsulation_parser"]
+    dec --> rd["ccsds_reader"] --> rea["tc_reassembler"] --> par["encapsulation_parser"]
 ```
 
 The TX chain ends at `plop_modulator`, which BPSK-modulates the CLTUs for
@@ -95,6 +99,7 @@ description.
 | `sdls_header` | SDLS Header Adder | Common / SDLS | Inserts the SDLS security header (SPI + counter) between a frame's headers and its data |
 | `sdls_apply` | SDLS Apply | Common / SDLS | SDLS ApplySecurity on a TC or TM frame in one block: encryption, security header, MAC, by SDLS mode |
 | `tc_frame_encoder` | TC Frame Encoder | TC | Data field to CLTU in one block: primary header, SDLS, FECF, randomizer, BCH, CLTU sequences |
+| `tc_segmenter` | TC Segmenter | TC / Frame | Splits a packet into the data fields of TC frames, each with a segment header |
 | `tc_primary_header` | TC Primary Header Adder | TC / Frame | Builds the 5-byte TC transfer frame primary header |
 | `lfsr_scrambler` | TC Scrambler | TC / Randomizer | Applies the CCSDS TC pseudo-randomizer |
 | `bch_encoder` | TC BCH Encoder | TC / BCH | Splits the frame into BCH (63,56) codewords |
@@ -106,6 +111,7 @@ description.
 | `cltu_deframer` | TC CLTU Deframer | TC / CLTU | Finds CLTUs in the received stream |
 | `ccsds_receiver` | TC Frame Receiver | TC / Frame | BCH-corrects, de-randomizes, and reassembles TC transfer frames |
 | `ccsds_reader` | TC Frame Parser | TC / Frame | Splits a TC frame into its header fields and data field |
+| `tc_reassembler` | TC Reassembler | TC / Frame | Joins the segments of a packet again, and drops packets that miss a frame |
 | `sdls_header_parser` | SDLS Header Parser | Common / SDLS | Reads a frame's SCID, VCID and SDLS security header into the metadata, for the RX key lookup |
 | `sdls_authentication_verify` | SDLS MAC Verifier | Common / SDLS | Verifies and removes a frame's AES-CMAC |
 | `sdls_decryption` | SDLS Decryption | Common / SDLS | Decrypts a frame's data field with AES-256-CTR and removes the security header |

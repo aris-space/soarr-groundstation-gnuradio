@@ -15,8 +15,8 @@ block rule.
 One instance per chain, in place of the `inject_db` + `db_client` pair:
 
 ```
-TX: data_creator.out → key_database (role "tx").in
-    key_database.out → encapsulation_header.in
+TX: tc_segmenter.out (TC) or tm_frame_encoder.out (TM) → key_database (role "tx").in
+    key_database.out → tc_frame_encoder.in (TC) or sdls_apply.in (TM)
 RX: sdls_header_parser.out (in tc_frame_decoder on TC) → key_database (role "rx").in
     key_database.out → sdls_process.in
 ```

@@ -1,0 +1,48 @@
+id: soarr_tc_segmenter
+label: TC Segmenter
+category: '[Soarr]/TC (Telecommand)/Frame'
+
+templates:
+  imports: from gnuradio import soarr
+  make: soarr.tc_segmenter(${map_id}, ${max_frame_length}, ${sdls_service})
+
+parameters:
+- id: max_frame_length
+  label: Max Frame Length (bytes)
+  dtype: int
+  default: 256
+- id: map_id
+  label: MAP ID
+  dtype: int
+  default: 0
+- id: sdls_service
+  label: SDLS Service
+  dtype: enum
+  options: ['"authenticated_encryption"', '"authentication"', '"none"', '""']
+  option_labels: [Encryption and Authentication, Authentication only, SPI only (beacon), No SDLS]
+  default: '"authenticated_encryption"'
+
+asserts:
+- ${ 0 <= map_id <= 63 }
+- ${ max_frame_length <= 1024 }
+
+inputs:
+- label: in
+  domain: message
+
+outputs:
+- label: out
+  domain: message
+
+documentation: |-
+  Splits a packet into the data fields of TC transfer frames, each starting with a 1-byte segment header (CCSDS 232.0-B-4): sequence flags and MAP ID. A packet that fits into one frame gets a segment header too; the receiver and the SDLS blocks expect one in every TC frame.
+
+  Max Frame Length is the complete TC frame, headers, SDLS fields and FECF included. SDLS Service says how much room SDLS needs; it must be the service of the SPI the frames are sent with. MAP ID must match TC Reassembler's.
+
+  Connect: Encapsulation Header Adder -> TC Segmenter -> Key Database (TX) -> TC Frame Encoder. The Key Database comes after this block, so that every frame gets an SDLS counter of its own.
+
+  Ports:
+  - in: one packet per PDU, from Encapsulation Header Adder.
+  - out: one PDU per frame, segment header + portion of the packet, with the packet's metadata.
+
+file_format: 1

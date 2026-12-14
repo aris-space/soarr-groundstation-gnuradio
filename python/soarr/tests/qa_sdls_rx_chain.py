@@ -14,7 +14,7 @@ import pmt
 
 from gnuradio.soarr import (ccsds_reader, encapsulation_header, encapsulation_parser, sdls_authentication,
                             sdls_authentication_verify, sdls_decryption, sdls_encryption, sdls_header,
-                            sdls_header_parser, tc_primary_header)
+                            sdls_header_parser, tc_primary_header, tc_reassembler, tc_segmenter)
 
 KEYS = {"crypt_key": "00112233445566778899AABBCCDDEEFF" * 2, "auth_key": "FFEEDDCCBBAA99887766554433221100" * 2}
 COUNTER = 2**31 + 42  # more than a PMT long holds on Windows
@@ -45,7 +45,8 @@ class qa_sdls_rx_chain(gr_unittest.TestCase):
         meta = pmt.dict_add(pmt.make_dict(), pmt.intern("spi"), pmt.from_long(1))
         meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.from_uint64(COUNTER))
         msg = self._with_keys(pmt.cons(meta, pmt.init_u8vector(len(payload), list(payload))), service)
-        msg = self._run([(encapsulation_header(), "add_header"), (tc_primary_header(scid=0x155, vcid=4), "build_header"),
+        msg = self._run([(encapsulation_header(), "add_header"), (tc_segmenter(max_frame_length=1024), "segment_packet"),
+                         (tc_primary_header(scid=0x155, vcid=4), "build_header"),
                          (sdls_encryption(), "add_encryption"), (sdls_header(), "add_header"),
                          (sdls_authentication(), "add_authentication")], msg)
         return bytes(pmt.u8vector_elements(pmt.cdr(msg)))
@@ -54,7 +55,7 @@ class qa_sdls_rx_chain(gr_unittest.TestCase):
         msg = pmt.cons(pmt.make_dict(), pmt.init_u8vector(len(frame), list(frame)))
         msg = self._run([(sdls_header_parser(), "parse_header")], msg)
         return self._run([(sdls_authentication_verify(), "verify_message"), (sdls_decryption(), "decrypt_message"),
-                          (ccsds_reader(), "decode_ccsds"), (encapsulation_parser(), "parse_packets")], self._with_keys(msg, service))
+                          (ccsds_reader(), "decode_ccsds"), (tc_reassembler(), "add_segment"), (encapsulation_parser(), "parse_packets")], self._with_keys(msg, service))
 
     def test_001_round_trip(self):
         for service in SERVICES:
@@ -70,7 +71,7 @@ class qa_sdls_rx_chain(gr_unittest.TestCase):
     def test_002_changed_frame_is_rejected(self):
         for service in ("authentication", "authenticated_encryption"):
             frame = self._transmit(bytes(64), service)
-            for index in (1, 2, 8, 20, len(frame) - 1):
+            for index in (1, 2, 5, 8, 20, len(frame) - 1):  # 5: segment header
                 changed = bytearray(frame)
                 changed[index] ^= 0x04
                 self.assertIsNone(self._receive(bytes(changed), service), f"{service}, byte {index}")

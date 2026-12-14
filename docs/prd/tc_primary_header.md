@@ -9,10 +9,10 @@ added to the finished frame after it, then the FECF — see
 
 ## Pipeline position
 
-TX chain, between `encapsulation_header` and `sdls_apply`:
+TX chain, between the Key Database and `sdls_apply`:
 
 ```
-encapsulation_header.out → tc_primary_header.in
+tc_segmenter.out → key_database (role "tx") → tc_primary_header.in
 tc_primary_header.out → sdls_apply.in (without SDLS: digital.crc_append.in, stock block)
 ```
 

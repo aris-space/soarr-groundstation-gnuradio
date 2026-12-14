@@ -29,6 +29,7 @@ from gnuradio.soarr import sdls_encryption
 from gnuradio.soarr import sdls_header
 from gnuradio.soarr import system_tester
 from gnuradio.soarr import tc_primary_header
+from gnuradio.soarr import tc_segmenter
 
 
 LAYOUT_DB_TYPE = 0
@@ -64,6 +65,7 @@ REAL_CHAIN_VCID = 0x12
 REAL_CHAIN_SDLS_COUNTER = 0x1234
 REAL_CHAIN_PAYLOAD = bytes([0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02])
 TC_HEADER_BYTES = 5
+SEGMENT_HEADER_BYTES = 1
 MAC_BYTES = 16
 DEFAULT_NONCE = bytes(8)
 
@@ -86,10 +88,11 @@ class layout(gr.top_block):
         """Instantiate the full SOARR message-flow test layout."""
         gr.top_block.__init__(self, "soarr_layout_test")
 
-        # Row 1: Inject DB path
+        # Row 1: packet, segments, Inject DB path
+        self.encapsulation_header = encapsulation_header(user_defined_field=0)
+        self.tc_segmenter = tc_segmenter()
         self.inject_db = inject_db()
         self.db_client = db_client(type=LAYOUT_DB_TYPE)
-        self.encapsulation_header = encapsulation_header(user_defined_field=0)
 
         # Row 2: SDLS protection path
         self.sdls_encryption = sdls_encryption()
@@ -122,8 +125,9 @@ class layout(gr.top_block):
         self.msg_connect((self.db_client, "db_callback"), (self.inject_db, "db_callback"))
 
         # Left-to-right, top-to-bottom functional flow.
-        self.msg_connect((self.inject_db, "out"), (self.encapsulation_header, "in"))
-        self.msg_connect((self.encapsulation_header, "out"), (self.tc_primary_header, "in"))
+        self.msg_connect((self.encapsulation_header, "out"), (self.tc_segmenter, "in"))
+        self.msg_connect((self.tc_segmenter, "out"), (self.inject_db, "in"))
+        self.msg_connect((self.inject_db, "out"), (self.tc_primary_header, "in"))
         self.msg_connect((self.tc_primary_header, "out"), (self.sdls_encryption, "in"))
         self.msg_connect((self.sdls_encryption, "out"), (self.sdls_header, "in"))
         self.msg_connect((self.sdls_header, "out"), (self.sdls_authentication, "in"))
@@ -154,6 +158,7 @@ class qa_tx_chain(gr_unittest.TestCase):
         self.assertIsNotNone(self.tb.inject_db)
         self.assertIsNotNone(self.tb.db_client)
         self.assertIsNotNone(self.tb.encapsulation_header)
+        self.assertIsNotNone(self.tb.tc_segmenter)
         self.assertIsNotNone(self.tb.sdls_encryption)
         self.assertIsNotNone(self.tb.sdls_authentication)
         self.assertIsNotNone(self.tb.sdls_header)
@@ -241,6 +246,7 @@ class qa_tx_chain(gr_unittest.TestCase):
         self._bind_passthrough(self.tb.db_client, "make_db_call", "db_call", "db_callback")
         self._bind_passthrough(self.tb.inject_db, "send_msg_out", "db_callback", "out")
         self._bind_passthrough(self.tb.encapsulation_header, "add_header", "in", "out")
+        self._bind_passthrough(self.tb.tc_segmenter, "segment_packet", "in", "out")
         self._bind_passthrough(self.tb.sdls_encryption, "add_encryption", "in", "out")
         self._bind_passthrough(self.tb.sdls_authentication, "add_authentication", "in", "out")
         self._bind_passthrough(self.tb.sdls_header, "add_header", "in", "out")
@@ -261,7 +267,7 @@ class qa_tx_chain(gr_unittest.TestCase):
 
         # Start the flowgraph and inject the test PDU
         self.tb.start()
-        self.tb.inject_db.to_basic_block()._post(pmt.intern("in"), pdu_in)
+        self.tb.encapsulation_header.to_basic_block()._post(pmt.intern("in"), pdu_in)
 
         for _ in range(50):
             if captured:
@@ -535,11 +541,11 @@ class qa_tx_chain(gr_unittest.TestCase):
         query_pdu = pmt.cons(query_meta, pmt.init_u8vector(len(PAYLOAD_BYTES), list(PAYLOAD_BYTES)))
 
         self.tb.start()
-        self.tb.inject_db.to_basic_block()._post(pmt.intern("in"), query_pdu)
+        self.tb.encapsulation_header.to_basic_block()._post(pmt.intern("in"), query_pdu)
 
         # Wait for the output count to go quiet. A generous quiet window
         # (200ms) guards against declaring done while a message is still
-        # mid-flight through the chain's 9 message-passing hops - the
+        # mid-flight through the chain's message-passing hops - the
         # exact count and length are then checked below, so an early exit
         # here fails loudly instead of silently scoring a partial capture
         # as a complete packet.
@@ -560,7 +566,7 @@ class qa_tx_chain(gr_unittest.TestCase):
         self._restore_port(self.tb.cltu_framer, original_pub)
 
         # This chain's overhead is fixed and deterministic for this
-        # payload/config: +2 (encapsulation_header) +16
+        # payload/config: +2 (encapsulation_header) +1 (tc_segmenter) +16
         # (sdls_authentication's CMAC tag) +4 (sdls_header's 2-byte SPI +
         # 4-byte counter) +5 (tc_primary_header) +2
         # (crc_append's 16-bit FECF) - sdls_encryption/lfsr_scrambler
@@ -568,7 +574,7 @@ class qa_tx_chain(gr_unittest.TestCase):
         # ceil(encoded_length / 7) 8-byte codewords, and cltu_framer wraps
         # all of them into one CLTU (2-byte start + codewords + 8-byte
         # tail, CCSDS 231.0-B-4 Figure 5-1).
-        ENCODED_FRAME_LENGTH = len(PAYLOAD_BYTES) + 2 + 16 + 6 + 5 + 2
+        ENCODED_FRAME_LENGTH = len(PAYLOAD_BYTES) + 2 + 1 + 16 + 6 + 5 + 2
         EXPECTED_CODEWORDS = -(-ENCODED_FRAME_LENGTH // 7)
         self.assertEqual(len(captured), 1)
         self.assertEqual(len(pmt.u8vector_elements(pmt.cdr(captured[0]))), 2 + 8 * EXPECTED_CODEWORDS + 8)
@@ -613,7 +619,7 @@ class qa_tx_chain(gr_unittest.TestCase):
         scrambler.set_msg_handler(pmt.intern("in"), scrambler.capture_frame)
 
         self.tb.start()
-        self.tb.inject_db.to_basic_block()._post(pmt.intern("in"), created[0])
+        self.tb.encapsulation_header.to_basic_block()._post(pmt.intern("in"), created[0])
         for _ in range(200):
             if frames:
                 break
@@ -638,7 +644,8 @@ class qa_tx_chain(gr_unittest.TestCase):
         self.assertEqual(scid, REAL_CHAIN_SCID)
         self.assertEqual(vcid, REAL_CHAIN_VCID)
 
-        sdls_start = TC_HEADER_BYTES
+        self.assertEqual(frame[TC_HEADER_BYTES], 0b11 << 6)  # segment header: unsegmented, MAP 0
+        sdls_start = TC_HEADER_BYTES + SEGMENT_HEADER_BYTES
         spi = int.from_bytes(frame[sdls_start:sdls_start + 2], "big")
         sdls_counter = int.from_bytes(frame[sdls_start + 2:sdls_start + 6], "big")
         # sdls_header: nested spi and sdls_counter.

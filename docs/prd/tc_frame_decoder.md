@@ -76,8 +76,8 @@ None currently.
   hops have run): the TC Frame Encoder's CLTU decoded back to its frame
   (`test_001`), a frame with a wrong FECF but valid codewords never coming
   out while a good one does (`test_002`), the closed loop from hierarchical
-  blocks — `key_database` → `encapsulation_header` → `tc_frame_encoder` →
-  bits → this block → `key_database` (RX) → `sdls_process` → `ccsds_reader`
-  → `encapsulation_parser` — returning the original payload in every SDLS
-  mode (`test_003`), and an out-of-range threshold or VCID raising
+  blocks — `encapsulation_header` → `tc_segmenter` → `key_database` →
+  `tc_frame_encoder` → bits → this block → `key_database` (RX) →
+  `sdls_process` → `ccsds_reader` → `tc_reassembler` → `encapsulation_parser`
+  — returning the original payload with every SDLS service (`test_003`), and an out-of-range threshold or VCID raising
   (`test_004`).

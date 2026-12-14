@@ -16,7 +16,7 @@ the MAC covers the frame's headers too. Only the FECF is added later and
 removed earlier. `sdls_frame.py` holds this layout for all SDLS blocks:
 
 ```
-TC  primary header (5) ‖ SPI (2) ‖ counter (4) ‖ data ‖ MAC (16) ‖ FECF (2)
+TC  primary header (5) ‖ segment header (1) ‖ SPI (2) ‖ counter (4) ‖ data ‖ MAC (16) ‖ FECF (2)
 TM  primary header (6) ‖ secondary header (0–64) ‖ SPI (2) ‖ counter (4) ‖ data ‖ MAC (16) ‖ FECF (2)
 ```
 
@@ -28,6 +28,9 @@ security association (the SPI) and is set in the Key Database:
 | `none` | yes | no | plain | the public beacon |
 | `authentication` | yes | yes | plain | session telemetry |
 | `authenticated_encryption` | yes | yes | encrypted | telecommands |
+
+Every TC frame has a segment header, as [tc_segmenter](tc_segmenter.md) adds
+it; without one the first data byte would be taken for it.
 
 - **Encrypted:** the data, with AES-256-CTR. The headers stay readable.
 - **Authenticated:** everything before the MAC, with AES-256-CMAC. Of a TM
@@ -42,12 +45,13 @@ security association (the SPI) and is set in the Key Database:
 ## Pipeline position
 
 ```
-TC: inside tc_frame_encoder, tc_primary_header → sdls_apply → digital.crc_append
+TC: key_database (role "tx") → tc_frame_encoder, inside it tc_primary_header → sdls_apply → digital.crc_append
 TM: tm_frame_encoder → key_database (role "tx") → sdls_apply → digital.crc_append
 ```
 
-On TM the Key Database follows the frame encoder, so that every frame gets
-a counter of its own. The three blocks stay in the tree for debugging.
+The Key Database follows the block that splits packets into frames
+(`tc_segmenter`, `tm_frame_encoder`), so that every frame gets a counter of
+its own. The three blocks stay in the tree for debugging.
 
 ## Message ports
 
@@ -94,5 +98,6 @@ None currently.
 - `python/soarr/common/qa_sdls_frame.py` — 12 test methods of the shared
   layout and metadata functions.
 - `python/soarr/tests/qa_tm_sdls_chain.py`, `python/soarr/tests/qa_sdls_rx_chain.py`,
+  `python/soarr/tests/qa_tc_segmentation_chain.py`,
   `python/soarr/tc/qa_tc_frame_decoder.py::test_003` — TM and TC from
   payload to payload.

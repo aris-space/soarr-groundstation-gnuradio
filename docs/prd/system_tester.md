@@ -15,6 +15,18 @@ Ground-tooling, not signal chain
 original vs. received payloads out-of-band, at the end of the pipeline;
 it does not sit inline in either chain and has no per-block error-signal
 port to depend on." No example flowgraph uses it.
+
+Packets are matched by the SDLS counter, which a payload only gets once it is
+split into frames. The reference therefore comes from behind the TX Key
+Database, joined again; both sides then carry the counter of the packet's
+first frame:
+
+```
+key_database (role "tx").out → tc_reassembler → encapsulation_parser → system_tester.original
+encapsulation_parser (RX).out → system_tester.received
+```
+
+`python/soarr/tests/qa_tc_segmentation_chain.py` wires it this way.
 `python/soarr/tests/qa_tx_chain.py`'s `layout` fixture instantiates it
 alongside the real TX chain, but not `msg_connect`-wired into that
 chain's topology — `test_012_system_tester_tracks_real_tx_chain_output`

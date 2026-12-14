@@ -5,22 +5,22 @@
 Generates a synthetic TX PDU (metadata + payload) on demand, triggered
 by any message on `ping` — the test payload source at the start of the TX
 chain. It supplies the frame fields (SCID, SPI,
-VCID); `inject_db` then adds the keys and the counter from `db_client`. See
+VCID); `inject_db` adds the keys and the counter from `db_client` later. See
 [architecture.md](../architecture.md).
 
 ## Pipeline position
 
-TX chain source, feeding `inject_db`:
+TX chain source, feeding `encapsulation_header`:
 
 ```
 (any trigger) → data_creator.ping
-data_creator.out → inject_db.in
+data_creator.out → encapsulation_header.in
 ```
 
 Every example flowgraph in [examples/](../../examples/) wires it this way,
 triggered by a message strobe or a push button. Not wired in
-`python/soarr/tests/qa_tx_chain.py`, which posts its PDU to `inject_db`
-directly; its unit tests are standalone, via its own qa file.
+`python/soarr/tests/qa_tx_chain.py`, which posts its PDU to
+`encapsulation_header` directly; its unit tests are standalone, via its own qa file.
 
 ## Message ports
 

@@ -247,7 +247,7 @@ blocks:
     bus_source: false
     bus_structure: null
     coordinate:
-    - 1504
+    - 1032
     - 404.0
     rotation: 0
     state: enabled
@@ -384,7 +384,7 @@ blocks:
     bus_source: false
     bus_structure: null
     coordinate:
-    - 1032
+    - 1512
     - 408.0
     rotation: 0
     state: enabled
@@ -409,15 +409,39 @@ blocks:
     - 716.0
     rotation: 0
     state: enabled
+- name: soarr_tc_segmenter_0
+  id: soarr_tc_segmenter
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    map_id: '0'
+    max_frame_length: '256'
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    sdls_service: '"authentication"'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 1272
+    - 408.0
+    rotation: 0
+    state: enabled
 
 connections:
 - - soarr_data_creator_0
   - out
-  - soarr_key_database_0
-  - in
-- - soarr_key_database_0
-  - out
   - soarr_encapsulation_header_0
+  - in
+- - soarr_encapsulation_header_0
+  - out
+  - soarr_tc_segmenter_0
+  - in
+- - soarr_tc_segmenter_0
+  - out
+  - soarr_key_database_0
   - in
 - - variable_qtgui_msg_push_button_0
   - pressed
@@ -435,7 +459,7 @@ connections:
   - '0'
   - iio_pluto_sink_0
   - '0'
-- - soarr_encapsulation_header_0
+- - soarr_key_database_0
   - out
   - soarr_tc_frame_encoder_0
   - in

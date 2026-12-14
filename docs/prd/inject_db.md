@@ -16,9 +16,9 @@ Used as two separate instances, one per chain — `role="tx"` and
 `role="rx"` respectively (see Parameters):
 
 ```
-TX: data_creator.out (or another PDU source) → inject_db.in
+TX: tc_segmenter.out → inject_db.in
     inject_db.db_call ⇄ db_client.db_call/db_callback (side-channel)
-    inject_db.out → encapsulation_header.in
+    inject_db.out → tc_primary_header.in
 
 RX: sdls_header_parser.out (in tc_frame_decoder on TC) → inject_db.in
     inject_db.db_call ⇄ db_client.db_call/db_callback (side-channel)
@@ -26,11 +26,8 @@ RX: sdls_header_parser.out (in tc_frame_decoder on TC) → inject_db.in
 ```
 
 The TX instance's `db_call`/`db_callback` wiring to `db_client` and its
-`out → encapsulation_header.in` connection are confirmed via
-`python/soarr/tests/qa_tx_chain.py`'s `msg_connect` wiring; its `in` port is
-fed by posting a PDU directly to the block in that test, not via
-`msg_connect`; the example flowgraphs wire `data_creator.out →
-inject_db.in`. The RX
+`tc_segmenter.out → in` and `out → tc_primary_header.in` connections are
+confirmed via `python/soarr/tests/qa_tx_chain.py`'s `msg_connect` wiring. The RX
 instance's wiring is documented in [architecture.md](../architecture.md)'s
 RX chain diagram only — not independently wired or tested in this repo.
 

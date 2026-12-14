@@ -26,7 +26,8 @@ class tc_frame_encoder(gr.hier_block2):
 
     Flow (message ports): in -> tc_primary_header -> sdls_apply ->
     digital.crc_append -> lfsr_scrambler -> bch_encoder -> cltu_framer ->
-    out. SDLS works on the frame, since its MAC covers the primary header,
+    out. The data field starts with a Segment Header, as tc_segmenter makes
+    it; SDLS expects one in every frame. SDLS works on the frame, since its MAC covers the primary header,
     so it can't be applied before this block. Everything CCSDS
     fixes is built in: the FECF CRC, the randomizer seed, the BCH
     polynomial, the CLTU sequences.

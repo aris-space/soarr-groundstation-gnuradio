@@ -18,13 +18,14 @@ development setup, and the decision records and PRDs that back them.
    - [0006 — Rename gr-sage to gr-soarr](adr/0006-rename-sage-to-soarr.md)
    - [0007 — GRC block tree, labels, and hierarchical blocks](adr/0007-grc-block-tree-and-labels.md)
    - [0008 — Python folders follow the GRC tree](adr/0008-python-folders-follow-the-grc-tree.md)
-5. `prd/` — one requirements doc per block (33 total, written in
+5. `prd/` — one requirements doc per block (35 total, written in
    signal-flow order):
    - [encapsulation_header](prd/encapsulation_header.md)
    - [sdls_encryption](prd/sdls_encryption.md)
    - [sdls_authentication](prd/sdls_authentication.md)
    - [sdls_header](prd/sdls_header.md)
    - [sdls_apply](prd/sdls_apply.md) (hierarchical: the three SDLS steps above)
+   - [tc_segmenter](prd/tc_segmenter.md)
    - [tc_primary_header](prd/tc_primary_header.md)
    - [lfsr_scrambler](prd/lfsr_scrambler.md)
    - [bch_encoder](prd/bch_encoder.md)
@@ -42,6 +43,7 @@ development setup, and the decision records and PRDs that back them.
    - [lfsr_descrambler](prd/lfsr_descrambler.md)
    - [ccsds_receiver](prd/ccsds_receiver.md)
    - [ccsds_reader](prd/ccsds_reader.md)
+   - [tc_reassembler](prd/tc_reassembler.md)
    - [tc_frame_decoder](prd/tc_frame_decoder.md) (hierarchical: correlator through sdls_header_parser)
    - [sdls_header_parser](prd/sdls_header_parser.md)
    - [sdls_authentication_verify](prd/sdls_authentication_verify.md)
@@ -66,7 +68,7 @@ docs/
 ├── development.md
 ├── coding-standards.md
 ├── adr/                 eight accepted ADRs
-├── prd/                 one per block, 23 total
+├── prd/                 one per block, 35 total
 ├── doxygen/             gr_modtool Doxygen setup (C++ API docs)
 ├── CMakeLists.txt       builds doxygen/ when ENABLE_DOXYGEN is on
 └── README.soarr         gr_modtool-generated module readme

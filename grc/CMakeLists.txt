@@ -12,6 +12,8 @@ install(FILES
     soarr_plop_modulator.block.yml
     soarr_bch_encoder.block.yml
     soarr_lfsr_scrambler.block.yml
+    soarr_tc_segmenter.block.yml
+    soarr_tc_reassembler.block.yml
     soarr_tc_primary_header.block.yml
     soarr_db_client.block.yml
     soarr_sdls_authentication.block.yml
