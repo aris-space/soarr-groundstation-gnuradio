@@ -19,8 +19,8 @@ plop_modulator.out → USRP sink (Length Tag Name empty; bursts from tx_sob/tx_e
 (mode control, optional) → plop_modulator.mode
 ```
 
-Wired this way in `examples/tc_tx_usrp.grc` and
-`tc_loopback_usrp.grc`, and in `tc_loopback_plop_sim.grc`, where a
+Wired this way, with `zero_gaps` on, in `examples/tc_tx_pluto.grc` and
+`tc_loopback_pluto.grc`, and in `tc_loopback_plop_sim.grc`, where a
 throttle standing in for the SDR clock and a channel model feed the
 receiver's DSP chain instead.
 

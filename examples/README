@@ -6,7 +6,7 @@ Flowgraphs
 
 The flowgraphs are named tc_<what>_<backend>: tc = telecommand, then what
 the flowgraph does, then where the signal goes (sim = software only,
-usrp = an Ettus USRP via gr-uhd).
+pluto = an ADALM-PLUTO (PlutoSDR) via gr-iio).
 
     tc_loopback_sim.grc   Full TX -> RX chain in software, no SDR needed.
                           A frame is sent every second; each received,
@@ -14,36 +14,51 @@ usrp = an Ettus USRP via gr-uhd).
     tc_loopback_plop_sim.grc
                           The same at signal level: differential BPSK, a
                           noisy channel with a frequency offset, and the
-                          USRP receiver's DSP chain - still no SDR. Switch
+                          SDR receiver's DSP chain - still no SDR. Switch
                           between PLOP-1 and PLOP-2 while it runs.
-    tc_tx_usrp.grc        Transmitter: builds TC frames and sends them as
+    tc_tx_pluto.grc       Transmitter: builds TC frames and sends them as
                           differential BPSK, PLOP-1 or PLOP-2.
-    tc_rx_usrp.grc        Receiver: BPSK demodulation, CLTU detection,
+    tc_rx_pluto.grc       Receiver: BPSK demodulation, CLTU detection,
                           frame reassembly, SDLS verification.
-    tc_loopback_usrp.grc  TX and RX on one USRP (TX/RX -> RX2, e.g. over a
+    tc_loopback_pluto.grc TX and RX on one PlutoSDR (TX -> RX, e.g. over a
                           cable with an attenuator).
 
-For the USRP flowgraphs, set the usrp_addr variable to your device (for
-example "addr=192.168.10.2"); left empty, UHD uses the first USRP it finds.
-They use the SOARR lab settings: SCID 341, S-band 2.185 GHz, 10 kbit/s.
+For the PlutoSDR flowgraphs, set the pluto_uri variable to your device (for
+example "ip:192.168.2.1" or "usb:1.5.5"); left empty, the first PlutoSDR
+found is used. They use the SOARR lab settings: SCID 341, S-band 2.185 GHz,
+10 kbit/s, at 1 MS/s (the PlutoSDR goes no lower than about 521 kS/s). The
+transmit power is set as TX Attenuation (dB, 0 = full power); the receiver
+uses the PlutoSDR's slow-attack AGC. Any other SDR works too: swap the
+PlutoSDR Sink/Source for its blocks at the same sample rate.
 
 The flowgraphs are built from the hierarchical blocks: Key Database,
 SDLS Apply and TC Frame Encoder on TX; TC Frame Decoder, Key Database and
 SDLS Process on RX. Each hides a fixed chain of the individual blocks,
 which stay in the block tree for debugging (see docs/architecture.md).
 
-The USRP transmitters and tc_loopback_plop_sim.grc end in TC PLOP Modulator,
+The PlutoSDR transmitters and tc_loopback_plop_sim.grc end in TC PLOP Modulator,
 switchable while running with the PLOP mode chooser:
 
     PLOP-1  each CLTU is one burst (acquisition sequence, CLTU, idle tail);
-            the transmitter is off in between.
+            nothing is sent in between.
     PLOP-2  continuous carrier with the idle sequence; CLTUs are inserted
             as they come.
 
 A CLTU goes out right away in both modes. Set Acquisition Length in TC
-PLOP Modulator to what the on-board receiver needs to lock on. The USRP
-sink takes its bursts from TC PLOP Modulator's tx_sob/tx_eob tags, so its
-Length Tag Name stays empty.
+PLOP Modulator to what the on-board receiver needs to lock on. The
+PlutoSDR transmits continuously and needs a steady sample stream, so in
+the PlutoSDR flowgraphs TC PLOP Modulator's PLOP-1 Gaps is set to Zeros:
+between bursts it sends zero samples, and only the carrier leakage is
+left on the air. For an SDR that switches its transmitter on and off by
+burst (a USRP: tx_sob/tx_eob tags, Length Tag Name empty), set it to
+Nothing.
+
+Known issue: the receiver flowgraphs (tc_rx_pluto, tc_loopback_pluto and
+tc_loopback_plop_sim) do not lock onto a PLOP-1 burst that follows a
+pause, when only noise reached them in between - their FLL, symbol sync
+and Costas loop drift during the noise and don't pull in again within the
+acquisition sequence. PLOP-2 is not affected. In tc_loopback_plop_sim the
+PLOP-1 bursts follow each other without a pause, which hides it.
 
 tc_loopback_sim.grc works on bytes instead of samples and uses Burst
 Builder with PDU to Tagged Stream for its PLOP-1 bursts.
@@ -51,7 +66,7 @@ Builder with PDU to Tagged Stream for its PLOP-1 bursts.
 All flowgraphs use the Key Database's dummy entry with the same public
 test keys as db_client_example.yaml. tc_loopback_sim.grc and
 tc_loopback_plop_sim.grc run full SDLS (encryption and authentication);
-the USRP flowgraphs use the SOARR lab setting, authentication only. To
+the PlutoSDR flowgraphs use the SOARR lab setting, authentication only. To
 enable encryption there, set SDLS Mode to "Encryption and Authentication"
 in SDLS Apply, TC Frame Decoder and SDLS Process, and add an Encapsulation
 Parser after SDLS Process. SDLS Mode must be the same in all three.

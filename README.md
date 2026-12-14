@@ -26,7 +26,7 @@ and Utilities.
 - **Full RX path** — CLTU detection, BCH error correction, frame
   reassembly, parsing, tag verification, decryption, and encapsulation
   packet parsing.
-- **Ready-to-run examples** — software loopbacks and USRP transmitter,
+- **Ready-to-run examples** — software loopbacks and PlutoSDR transmitter,
   receiver, and loopback flowgraphs.
 - **Loopback testing** — a payload generator and a tester reporting bit
   error rate, message error rate, and lost packets.
@@ -188,8 +188,8 @@ open `tc_loopback_sim.grc` in GNU Radio Companion and run it — it sends
 TC frames through the whole TX and RX chain in software, no SDR needed.
 `tc_loopback_plop_sim.grc` adds the BPSK modulation, a noisy channel, and
 the demodulator, with a chooser to switch between PLOP-1 and PLOP-2.
-`tc_tx_usrp.grc`, `tc_rx_usrp.grc` and `tc_loopback_usrp.grc` run over a
-USRP; see [examples/README](examples/README).
+`tc_tx_pluto.grc`, `tc_rx_pluto.grc` and `tc_loopback_pluto.grc` run over a
+PlutoSDR; see [examples/README](examples/README).
 
 To build your own flowgraph, wire the blocks as shown in the chains above.
 From Python:
