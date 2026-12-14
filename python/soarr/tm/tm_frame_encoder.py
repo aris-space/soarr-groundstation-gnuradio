@@ -9,7 +9,7 @@
 from gnuradio import gr
 import pmt
 
-from .fecf import FECF_BYTES, fecf_crc
+from ..common.fecf import FECF_BYTES, fecf_crc
 from .tm_packets import is_idle, packet_header_length, packet_length
 
 SCID_MAX = 0x3FF  # 10 bits

@@ -162,7 +162,7 @@ widely-used-in-practice convention layered on top, included here because
 
 ## Test coverage
 
-- `python/soarr/qa_ccsds_reader.py` — 22 test methods: construction with
+- `python/soarr/tc/qa_ccsds_reader.py` — 22 test methods: construction with
   default and several custom parameter combinations
   (`test_instance_default`, `test_instance_custom_tc_no_security`,
   `test_instance_csp_encryption`, `test_instance_authentication_only`),
@@ -191,6 +191,6 @@ widely-used-in-practice convention layered on top, included here because
 - `qa_ccsds_reader.py::test_encryption_keeps_encapsulation_header_in_data` —
   with `sdls_type` 1 and 3 the struct has no encapsulation header and
   the published data keeps it, with no `encapsulation_header` metadata.
-- `python/soarr/qa_sdls_rx_chain.py` — real TX blocks → frame → this
+- `python/soarr/tests/qa_sdls_rx_chain.py` — real TX blocks → frame → this
   block → verification → decryption (→ `encapsulation_parser`), payload
   byte-identical with encryption and with authentication only.

@@ -10,7 +10,7 @@ from gnuradio import digital, gr
 
 from .bch_encoder import bch_encoder
 from .cltu_framer import cltu_framer
-from .fecf import FECF_CRC
+from ..common.fecf import FECF_CRC
 from .lfsr_scrambler import lfsr_scrambler
 from .tc_primary_header import tc_primary_header
 

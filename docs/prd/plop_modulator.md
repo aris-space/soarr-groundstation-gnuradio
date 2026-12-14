@@ -109,7 +109,7 @@ the test suite.
 
 ## Test coverage
 
-- `python/soarr/qa_plop_modulator.py` — 10 test methods (`test_instance`
+- `python/soarr/tc/qa_plop_modulator.py` — 10 test methods (`test_instance`
   + `test_001`–`test_009`): PLOP-1 bursts with `tx_sob`/`tx_eob` and
   nothing between them (`test_001`), a PLOP-1 burst demodulating to
   acquisition + CLTU + tail with an ideal matched-filter receiver

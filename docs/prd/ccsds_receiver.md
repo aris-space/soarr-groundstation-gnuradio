@@ -191,7 +191,7 @@ check against the field this codebase's TX side adds via the stock
 
 ## Test coverage
 
-- `python/soarr/qa_ccsds_receiver.py` — 15 test methods (`test_instance`
+- `python/soarr/tc/qa_ccsds_receiver.py` — 15 test methods (`test_instance`
   + `test_001`-`test_014`): construction and its default parameter
   values (`test_instance`), an invalid TFPH (`tfvn=1`) never publishing
   (`test_001`), a complete 2-codeword TC frame published with the

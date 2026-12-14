@@ -114,7 +114,7 @@ test suite.
 
 ## Test coverage
 
-- `python/soarr/qa_cltu_burst_builder.py` — 15 test methods
+- `python/soarr/common/qa_cltu_burst_builder.py` — 15 test methods
   (`test_instance` + `test_001`–`test_014`): default burst layout
   (`test_001`), configurable acquisition and tail lengths including `0`
   (`test_002`), `diff_encoded` using `0xFF` (`test_003`), metadata passed

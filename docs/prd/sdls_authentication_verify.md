@@ -139,13 +139,13 @@ no algorithm agility.
 ## Known issues / TODOs
 
 None currently. Both paths run through the real `ccsds_reader` in
-`python/soarr/qa_sdls_rx_chain.py`: with encryption the encapsulation
+`python/soarr/tests/qa_sdls_rx_chain.py`: with encryption the encapsulation
 header is part of the payload, without it the header is rebuilt from
 metadata.
 
 ## Test coverage
 
-- `python/soarr/qa_sdls_authentication_verify.py` — 17 test methods
+- `python/soarr/common/qa_sdls_authentication_verify.py` — 17 test methods
   (`test_instance` + `test_001`-`test_016`): `authentication_state=False`
   passthrough (`test_001`), a valid tag verifying and `auth_key` removed
   from the output metadata (`test_002`), invalid key length and counter
@@ -165,7 +165,7 @@ metadata.
   `PMT_NIL` (present, not absent) correctly rejected rather than
   silently falling back to a nested counter that would otherwise verify
   successfully (`test_016`).
-- `python/soarr/qa_sdls_authentication_round_trip.py` — 10 test methods
+- `python/soarr/common/qa_sdls_authentication_round_trip.py` — 10 test methods
   (`test_instance` + `test_001`-`test_009`), pairing this block with the
   real `sdls_authentication`: a full authenticate-then-verify round trip,
   tag-tamper and payload-tamper detection, `authentication_state`

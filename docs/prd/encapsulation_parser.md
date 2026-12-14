@@ -70,7 +70,7 @@ snake_case.
 
 CCSDS 133.1-B (Encapsulation Service) — the packet header format and
 its four length-of-length variants (Table 4-2), defined once in
-`python/soarr/encapsulation_packet.py` and shared with
+`python/soarr/common/encapsulation_packet.py` and shared with
 `encapsulation_header`, `ccsds_reader`, and
 `sdls_authentication_verify`.
 
@@ -80,7 +80,7 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/qa_encapsulation_parser.py` — 9 test methods
+- `python/soarr/common/qa_encapsulation_parser.py` — 9 test methods
   (`test_instance` + `test_001`–`test_008`): round trips with the real
   `encapsulation_header` block for every header variant (`test_001`),
   header fields in the metadata with the input metadata kept and absent

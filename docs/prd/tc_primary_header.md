@@ -99,7 +99,7 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/qa_tc_primary_header.py` — 10 test methods (`test_instance`
+- `python/soarr/tc/qa_tc_primary_header.py` — 10 test methods (`test_instance`
   + `test_001`–`test_009`): construction with CRC disabled,
   rejection when `vcid_counter` is absent, constructor defaults used when
   `scid`/`vcid` are absent from metadata, PDU-provided fields taking
@@ -112,18 +112,18 @@ None currently.
   raised through the real handler, and an oversized computed
   `frame_length` (past the 10-bit field's range) proven to be dropped
   rather than silently wrapped via bitmasking into a wrong value.
-- `python/soarr/qa_tx_chain.py::test_004_tc_primary_header_real_handler`
+- `python/soarr/tests/qa_tx_chain.py::test_004_tc_primary_header_real_handler`
   — same pattern as the other TX blocks' "real handler" tests: builds a
   **fresh, standalone** instance and calls `build_header` directly,
   proving real header-building logic but not the `msg_connect` wiring
   (covered separately by `test_002_end_to_end_message_routing`, with this
   block's handler shimmed out).
-- `python/soarr/qa_tx_chain.py::test_013_real_chain_reads_nested_metadata`
+- `python/soarr/tests/qa_tx_chain.py::test_013_real_chain_reads_nested_metadata`
   — runs one `data_creator` PDU through the real, wired `inject_db`/
   `db_client` and SDLS/TC handlers, so this block receives metadata in
   the nested shape the pipeline actually produces, and checks that its
   nested `scid`, `vcid` and required `vcid_counter` reach the wire correctly.
-- `python/soarr/qa_tx_chain.py::test_014_frame_length_matches_real_crc_append_output`
+- `python/soarr/tests/qa_tx_chain.py::test_014_frame_length_matches_real_crc_append_output`
   — on the same real-chain frame, checks that `frame_length` equals the
   frame's total length minus one, with the real `digital.crc_append`'s
   FECF included, and that those last 2 bytes are a valid CRC-16/CCITT.

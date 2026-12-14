@@ -23,7 +23,7 @@ The first 3 bits of a packet are its version:
 Any other version has no length field the frame layer knows.
 """
 
-from .encapsulation_packet import PACKET_VERSION_NUMBER, PROTOCOL_ID_IDLE, header_length, parse_header
+from ..common.encapsulation_packet import PACKET_VERSION_NUMBER, PROTOCOL_ID_IDLE, header_length, parse_header
 
 SPACE_PACKET_VERSION = 0b000  # CCSDS 133.0-B-2 4.1.3.2
 SPACE_PACKET_HEADER_BYTES = 6

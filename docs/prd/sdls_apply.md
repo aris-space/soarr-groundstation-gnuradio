@@ -62,7 +62,7 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/qa_sdls_apply.py` — 5 test methods (`test_001`–`test_005`):
+- `python/soarr/common/qa_sdls_apply.py` — 5 test methods (`test_001`–`test_005`):
   each mode, fed through the block's own `in` port in a running
   flowgraph with a non-zero nonce, producing the same payload and
   metadata as the three blocks called one after another (`test_001`

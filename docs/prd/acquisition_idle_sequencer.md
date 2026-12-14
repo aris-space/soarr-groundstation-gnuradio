@@ -99,7 +99,7 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/qa_acquisition_idle_sequencer.py` — 9 test methods
+- `python/soarr/tc/qa_acquisition_idle_sequencer.py` — 9 test methods
   (`test_instance` + `test_001`–`test_008`): instantiation, an initial
   acquisition burst followed by idle fill, `diff_encoded` overriding both
   sequences to `0xFF`, PDU-payload passthrough onto the stream followed

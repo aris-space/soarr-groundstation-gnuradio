@@ -91,7 +91,7 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/qa_sdls_header.py` — 13 test methods (`test_instance` +
+- `python/soarr/common/qa_sdls_header.py` — 13 test methods (`test_instance` +
   `test_001`–`test_012`): header prepended correctly while preserving
   unrelated metadata and removing `spi`/`sdls_counter`, short fields
   zero-padded, an over-length `spi` and an over-length `sdls_counter`
@@ -101,14 +101,14 @@ None currently.
   output, any `iv_length_bytes` value other than `2` rejected at
   construction time, and a mock-forced internal build failure proven to
   be caught and dropped rather than raised through the real handler.
-- `python/soarr/qa_tx_chain.py::test_005_sdls_header_real_handler` —
+- `python/soarr/tests/qa_tx_chain.py::test_005_sdls_header_real_handler` —
   same pattern as the other TX blocks' "real handler" tests: builds a
   **fresh, standalone** instance and calls `add_header` directly, proving
   real header-building logic and metadata handling but not the
   `msg_connect` wiring (covered separately by
   `test_002_end_to_end_message_routing`, with this block's handler
   shimmed out).
-- `python/soarr/qa_tx_chain.py::test_013_real_chain_reads_nested_metadata`
+- `python/soarr/tests/qa_tx_chain.py::test_013_real_chain_reads_nested_metadata`
   — runs one `data_creator` PDU through the real, wired `inject_db`/
   `db_client` and SDLS/TC handlers, so this block receives metadata in
   the nested shape the pipeline actually produces, and checks that its

@@ -119,7 +119,7 @@ support for SDLS's other permitted cipher suites.
 
 ## Test coverage
 
-- `python/soarr/qa_sdls_encryption.py` — 16 test methods (`test_instance`
+- `python/soarr/common/qa_sdls_encryption.py` — 16 test methods (`test_instance`
   + `test_001`–`test_015`): `encryption_state=False` passthrough, AES-CTR
   encryption correctness with `crypt_key` removal verified against an
   independently computed expected ciphertext, invalid key length /
@@ -135,12 +135,12 @@ support for SDLS's other permitted cipher suites.
   path specifically), and a non-PDU input rejected even with
   `encryption_state=False`, proving shape validation runs regardless of
   the flag (`test_015`).
-- `python/soarr/qa_sdls_encryption_round_trip.py` — 8 test methods pairing this block
+- `python/soarr/common/qa_sdls_encryption_round_trip.py` — 8 test methods pairing this block
   with its RX counterpart `sdls_decryption`: round trip, wrong key, wrong
   counter, and nonce-mismatch all changing the recovered plaintext as
   expected; missing key preventing decryption; multiple sequential
   messages; both blocks disabled as a combined passthrough.
-- `python/soarr/qa_tx_chain.py::test_006_sdls_encryption_real_handler` —
+- `python/soarr/tests/qa_tx_chain.py::test_006_sdls_encryption_real_handler` —
   same pattern as `encapsulation_header`'s `test_008`: builds a **fresh,
   standalone** instance and calls `add_encryption` directly, proving real
   encryption logic and metadata handling (`crypt_key` removed,
@@ -148,7 +148,7 @@ support for SDLS's other permitted cipher suites.
   `test_002_end_to_end_message_routing` covers the wiring separately, with
   this block's handler shimmed out — same split as documented in
   `encapsulation_header`'s PRD.
-- `python/soarr/qa_tx_chain.py::test_013_real_chain_reads_nested_metadata`
+- `python/soarr/tests/qa_tx_chain.py::test_013_real_chain_reads_nested_metadata`
   — runs one `data_creator` PDU through the real, wired `inject_db`/
   `db_client` and SDLS/TC handlers, so this block receives metadata in
   the nested shape the pipeline actually produces, and checks that its

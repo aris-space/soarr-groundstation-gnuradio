@@ -114,7 +114,7 @@ the one-byte Encapsulation Idle Packet.
 
 ## Test coverage
 
-- `python/soarr/qa_tm_frame_encoder.py` — 14 test methods
+- `python/soarr/tm/qa_tm_frame_encoder.py` — 14 test methods
   (`test_001`–`test_014`): the primary header fields decoded bit by bit
   (`test_001`), a short packet in one idle-filled frame (`test_002`),
   splitting with the First Header Pointer and `burst_more` per frame

@@ -29,6 +29,17 @@ for a block that adds a field, `… Parser` on RX for one that strips it,
 `TC` or `TM` outside `Common` and `Utilities`, e.g. `TC Primary Header
 Adder`. See [ADR-0007](adr/0007-grc-block-tree-and-labels.md).
 
+**Where a module goes:** `python/soarr/` has the same top-level folders as
+the GRC tree — `common/`, `tc/`, `tm/`, `utilities/` — and a block goes in
+the one its `category:` names. A helper module without a block goes with
+the blocks that use it, in `common/` if both TC and TM do. `tc/` and `tm/`
+import from `common/`, never from each other. A `qa_*.py` sits next to
+the module it tests; a test of a chain across folders goes in `tests/`.
+A new block is added to the folder's `gr_python_install` list and the
+tests in `python/soarr/CMakeLists.txt`, and to `python/soarr/__init__.py`,
+so it is importable as `gnuradio.soarr.<block>`. See
+[ADR-0008](adr/0008-python-folders-follow-the-grc-tree.md).
+
 **Rename table** (applied — kept here as the historical old→new mapping,
 e.g. for matching an old `.grc` flowgraph or old GRC block-id against its
 current name):

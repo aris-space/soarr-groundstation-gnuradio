@@ -10,7 +10,7 @@ from gnuradio import gr_unittest
 import pmt
 
 from gnuradio.soarr import cltu_burst_builder, tm_cadu_framer
-from gnuradio.soarr.tm_cadu_framer import (ASM_32, ASM_64, ASM_96, ASM_128, ASM_192, ASM_EMBEDDED, ASMS)
+from gnuradio.soarr.tm.tm_cadu_framer import (ASM_32, ASM_64, ASM_96, ASM_128, ASM_192, ASM_EMBEDDED, ASMS)
 
 # CCSDS 131.0-B-5, figures 9-1 to 9-6: the ASM bit patterns, first
 # transmitted bit leftmost - transcribed from the figures, independently of

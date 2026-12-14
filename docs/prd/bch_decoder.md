@@ -35,7 +35,7 @@ either signal chain by any `.grc` flowgraph in this repo. Used two ways:
 Also feeds the separate, internal-testing-only chain documented in
 [ADR-0005](../adr/0005-rx-path-canonical-block.md):
 `cltu_deframer → bch_decoder → lfsr_descrambler`, exercised by
-`python/soarr/qa_lfsr_receive_chain.py`.
+`python/soarr/tc/qa_lfsr_receive_chain.py`.
 
 ## Message ports
 
@@ -136,7 +136,7 @@ this block, rather than relying on a hand-derived known-answer vector.
 
 ## Test coverage
 
-- `python/soarr/qa_bch_decoder.py` — 16 test methods (`test_instance` +
+- `python/soarr/tc/qa_bch_decoder.py` — 16 test methods (`test_instance` +
   `test_001`-`test_016`): construction and its
   default parameter values, invalid `generator_polynomial` raising at
   construction, the five malformed/
@@ -148,12 +148,12 @@ this block, rather than relying on a hand-derived known-answer vector.
   correction, metadata preservation, every one of the 63 single-bit
   errors corrected (`test_015`), and every one of the 1953 double-bit
   errors rejected (`test_016`).
-- `python/soarr/qa_bch_round_trip.py` — 6 test methods (`test_instance`
+- `python/soarr/tc/qa_bch_round_trip.py` — 6 test methods (`test_instance`
   + `test_001`-`test_005`): encoder→decoder round trip for a valid
   codeword, a 1-bit error corrected, a 2-bit error rejected,
   metadata preservation, and
   a regression case pinned to a specific observed flowgraph vector.
-- `python/soarr/qa_lfsr_receive_chain.py` — full TX-then-RX chain
+- `python/soarr/tc/qa_lfsr_receive_chain.py` — full TX-then-RX chain
   (`lfsr_scrambler → bch_encoder → cltu_framer` producing frames, then
   `cltu_deframer → bch_decoder → lfsr_descrambler` recovering them), 4
   test methods total (one, `test_002_bch_parity_encoder_computation`,

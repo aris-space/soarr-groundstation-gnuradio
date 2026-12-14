@@ -9,7 +9,7 @@
 from gnuradio import gr
 import pmt
 
-from .fecf import FECF_BYTES, fecf_crc
+from ..common.fecf import FECF_BYTES, fecf_crc
 from .tm_frame_encoder import FHP_NO_PACKET_START, OCF_BYTES, PRIMARY_HEADER_BYTES, SCID_MAX, VCID_MAX
 from .tm_packets import is_idle, is_space_packet, packet_header_length, packet_length
 

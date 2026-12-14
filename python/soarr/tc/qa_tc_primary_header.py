@@ -207,7 +207,7 @@ class qa_tc_primary_header(gr_unittest.TestCase):
         original_pub = self._capture_pub()
         try:
             with patch(
-                "gnuradio.soarr.tc_primary_header.TC_PRIMARY_HEADER_STRUCT.build",
+                "gnuradio.soarr.tc.tc_primary_header.TC_PRIMARY_HEADER_STRUCT.build",
                 side_effect=RuntimeError("simulated build failure"),
             ):
                 self.block.build_header(msg)  # must not raise

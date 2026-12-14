@@ -16,7 +16,7 @@ import pmt
 
 try:
     from gnuradio.soarr import system_tester
-    from gnuradio.soarr.system_tester import AUTOMATIC_MODE, WAITING_TRIGGER_MODE
+    from gnuradio.soarr.utilities.system_tester import AUTOMATIC_MODE, WAITING_TRIGGER_MODE
 except ImportError:
     try:
         from .system_tester import system_tester, AUTOMATIC_MODE, WAITING_TRIGGER_MODE

@@ -11,7 +11,8 @@ from unittest.mock import patch
 from gnuradio import gr_unittest
 import pmt
 
-from gnuradio.soarr import encapsulation_header, encapsulation_packet
+from gnuradio.soarr import encapsulation_header
+from gnuradio.soarr.common import encapsulation_packet
 
 
 class qa_encapsulation_header(gr_unittest.TestCase):

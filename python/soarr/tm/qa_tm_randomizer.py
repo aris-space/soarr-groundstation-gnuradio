@@ -11,7 +11,7 @@ import numpy as np
 import pmt
 
 from gnuradio.soarr import tm_randomizer
-from gnuradio.soarr.tm_randomizer import LFSR_17, LFSR_8, sequence_bytes
+from gnuradio.soarr.tm.tm_randomizer import LFSR_17, LFSR_8, sequence_bytes
 
 # CCSDS 131.0-B-5 10.4.3, note 2: the first 40 bits of each sequence.
 FIRST_40_BITS = {

@@ -17,7 +17,7 @@ bch_encoder.codewords → cltu_framer.in
 cltu_framer.out → acquisition_idle_sequencer.in
 ```
 
-The input side is confirmed via `python/soarr/qa_tx_chain.py`'s
+The input side is confirmed via `python/soarr/tests/qa_tx_chain.py`'s
 `msg_connect` wiring. The output side is documented in
 [architecture.md](../architecture.md) but not independently wired or
 tested anywhere in this repo — `qa_tx_chain.py` captures `cltu_framer`'s
@@ -115,7 +115,7 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/qa_cltu_framer.py` — 20 test methods (`test_instance` +
+- `python/soarr/tc/qa_cltu_framer.py` — 20 test methods (`test_instance` +
   `test_001`–`test_019`): construction with custom start/tail sequences,
   correct framing (start ‖ payload ‖ tail) with arbitrary/all-zero/
   all-`0xFF` payloads, an empty payload rejected, a wrong-size payload
@@ -132,11 +132,11 @@ None currently.
   of raising `struct.error` through the real handler (`test_017`), a
   3-codeword payload framed as one CLTU (`test_018`), and payloads that
   aren't a whole number of codewords rejected (`test_019`).
-- `python/soarr/qa_lfsr_cltu_bch_chain.py` — the real
+- `python/soarr/tc/qa_lfsr_cltu_bch_chain.py` — the real
   `lfsr_scrambler → bch_encoder → cltu_framer` chain producing exactly
   one CLTU per input frame for 1, 2, and 3 codewords, byte-identical to
   a stagewise reference built per CCSDS 231.0-B-4 Figure 5-1.
-- `python/soarr/qa_tx_chain.py::test_011_cltu_framer_real_handler` —
+- `python/soarr/tests/qa_tx_chain.py::test_011_cltu_framer_real_handler` —
   same pattern as the other TX blocks' "real handler" tests: builds a
   fresh, standalone instance and calls `add_sequences` directly, not the
   `msg_connect` wiring itself (shimmed out in

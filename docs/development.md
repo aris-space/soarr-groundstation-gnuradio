@@ -250,7 +250,7 @@ The TM chain also needs [gr-satellites](https://github.com/daniestevez/gr-satell
 `encode_rs`/`decode_rs` blocks do the CCSDS Reed-Solomon coding
 (RS(255,223), dual basis, interleaving). radioconda includes it
 (conda-forge package `gnuradio-satellites`); on Ubuntu it is the
-`gr-satellites` apt package. [`qa_tm_reed_solomon.py`](../python/soarr/qa_tm_reed_solomon.py)
+`gr-satellites` apt package. [`qa_tm_reed_solomon.py`](../python/soarr/tm/qa_tm_reed_solomon.py)
 pins the behaviour the TM chain relies on and is skipped where
 gr-satellites is missing; the TC chain does not use it.
 

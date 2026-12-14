@@ -63,7 +63,7 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/qa_tm_cadu_framer.py` — 8 test methods (`test_001`–`test_008`):
+- `python/soarr/tm/qa_tm_cadu_framer.py` — 8 test methods (`test_001`–`test_008`):
   every ASM equal to the bit pattern of its figure in the standard,
   transcribed independently of the hexadecimal notation (`test_001`), a
   CADU being exactly ASM and codeblock with the metadata kept

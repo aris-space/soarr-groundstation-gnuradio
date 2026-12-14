@@ -76,7 +76,7 @@ VCA/Bitstream encapsulation, is unimplemented).
 ## Known issues / TODOs
 
 None currently. The header's wire format is defined once, in
-`python/soarr/encapsulation_packet.py` (`build_header`, `parse_header`,
+`python/soarr/common/encapsulation_packet.py` (`build_header`, `parse_header`,
 `HEADER_STRUCT`, `LENGTH_OF_LENGTH_TABLE`), and shared with
 `ccsds_reader` and `sdls_authentication_verify`; this block builds
 its header with `header_for_payload` and exposes the shared
@@ -84,12 +84,12 @@ its header with `header_for_payload` and exposes the shared
 
 ## Test coverage
 
-- `python/soarr/qa_encapsulation_packet.py` — the shared header format:
+- `python/soarr/common/qa_encapsulation_packet.py` — the shared header format:
   known-answer headers for all four length-of-length variants,
   variant boundaries, build → parse round trips, header lengths,
   truncated-header rejection, and `HEADER_STRUCT` agreeing with
   `parse_header`.
-- `python/soarr/qa_encapsulation_header.py` — 21 test methods
+- `python/soarr/common/qa_encapsulation_header.py` — 21 test methods
   (`test_instance` + `test_001`–`test_020`): PDU-shape rejection (3 cases),
   empty-payload/idle framing, each LOL variant (01/10/11), boundary-size
   transitions (both a focused check and an end-to-end sweep), the
@@ -104,12 +104,12 @@ its header with `header_for_payload` and exposes the shared
   the real handler (`test_020` — a real oversized payload would need
   ~4GB to construct, so the failure is forced via
   `unittest.mock.patch.object` instead).
-- `python/soarr/qa_tx_chain.py::test_008_encapsulation_header_real_handler`
+- `python/soarr/tests/qa_tx_chain.py::test_008_encapsulation_header_real_handler`
   — builds a **fresh, standalone** `encapsulation_header` instance (not
   the one wired into the test flowgraph) and calls `add_header` directly;
   proves the real header-building logic produces correct bytes, but not
   that the `msg_connect` wiring works.
-- `python/soarr/qa_tx_chain.py::test_002_end_to_end_message_routing` —
+- `python/soarr/tests/qa_tx_chain.py::test_002_end_to_end_message_routing` —
   proves the opposite: that the full TX chain's `msg_connect` topology
   correctly routes a message end-to-end, but with every block's real
   handler (including this one's `add_header`) replaced by a pass-through

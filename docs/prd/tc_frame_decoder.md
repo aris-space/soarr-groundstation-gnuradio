@@ -65,7 +65,7 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/qa_tc_frame_decoder.py` — 4 test methods (`test_001`–`test_004`),
+- `python/soarr/tc/qa_tc_frame_decoder.py` — 4 test methods (`test_001`–`test_004`),
   each feeding a running bit stream (CLTUs repeated between carrier-idle
   bits, throttled, so the flowgraph doesn't shut down before the message
   hops have run): the TC Frame Encoder's CLTU decoded back to its data

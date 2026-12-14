@@ -11,7 +11,8 @@ from construct import BitStruct, BitsInteger
 from gnuradio import gr
 import pmt
 
-from gnuradio.soarr import bch_decoder, lfsr_descrambler
+from .bch_decoder import bch_decoder
+from .lfsr_descrambler import lfsr_descrambler
 
 MAX_FRAME_SIZE = 1024  # Maximum expected frame size in bytes
 

@@ -70,7 +70,7 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/qa_tm_randomizer.py` — 9 test methods (`test_001`–`test_009`):
+- `python/soarr/tm/qa_tm_randomizer.py` — 9 test methods (`test_001`–`test_009`):
   both LFSRs' first 40 bits equal to the standard's (`test_001`), each
   sequence following its polynomial's recurrence and repeating with its
   register's full period, 2^n - 1 bits (`test_002`), a round trip and the

@@ -21,7 +21,7 @@ the crypto construction, not just how the flowgraph happens to be
 wired: `sdls_authentication_verify`'s CMAC tag is computed over the
 still-encrypted bytes, so decrypting first would break tag verification
 for any real payload. `examples/tc_loopback_sim.grc` and
-`python/soarr/qa_sdls_rx_chain.py` run this order end to end. With
+`python/soarr/tests/qa_sdls_rx_chain.py` run this order end to end. With
 encryption on, the decrypted data still starts with the encapsulation
 header (`ccsds_reader` leaves it in place), which
 [encapsulation_parser](encapsulation_parser.md) strips next.
@@ -118,7 +118,7 @@ sibling — no algorithm agility.
 
 ## Test coverage
 
-- `python/soarr/qa_sdls_decryption.py` — 13 test methods (`test_instance`
+- `python/soarr/common/qa_sdls_decryption.py` — 13 test methods (`test_instance`
   + `test_001`-`test_012`): `decryption_state=False` passthrough
   (`test_001`), AES-CTR decryption correctness with `crypt_key` removal
   verified against an independently computed ciphertext (`test_002`),
@@ -133,7 +133,7 @@ sibling — no algorithm agility.
   `PMT_NIL` (present, not absent) correctly rejected rather than
   silently falling back to a nested counter that would otherwise decrypt
   successfully (`test_012`).
-- `python/soarr/qa_sdls_encryption_round_trip.py` — 8 test methods (`test_instance`
+- `python/soarr/common/qa_sdls_encryption_round_trip.py` — 8 test methods (`test_instance`
   + `test_001`-`test_007`), pairing this block with the real
   `sdls_encryption`: a full encrypt-then-decrypt round trip, a wrong key
   and a wrong counter each changing the recovered plaintext (proving

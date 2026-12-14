@@ -18,7 +18,7 @@ lfsr_scrambler.out → bch_encoder.message
 bch_encoder.codewords → cltu_framer.in
 ```
 
-Confirmed via `python/soarr/qa_tx_chain.py`'s `msg_connect` wiring.
+Confirmed via `python/soarr/tests/qa_tx_chain.py`'s `msg_connect` wiring.
 
 ## Message ports
 
@@ -92,7 +92,7 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/qa_bch_encoder.py` — 31 test methods (`test_instance` +
+- `python/soarr/tc/qa_bch_encoder.py` — 31 test methods (`test_instance` +
   `test_001`–`test_030`): construction with default and a genuinely
   different custom polynomial, single- and multi-codeword encoding across
   a wide range of boundary sizes (exactly 1/2/3/4/7/8 codewords, with and
@@ -111,7 +111,7 @@ None currently.
   set correctly with and without fill bits (`test_030`). Every
   multi-codeword test checks the encoder's real output directly — one
   PDU of N × 8 bytes.
-- `python/soarr/qa_tx_chain.py::test_010_bch_encoder_real_handler` —
+- `python/soarr/tests/qa_tx_chain.py::test_010_bch_encoder_real_handler` —
   same pattern as the other TX blocks' "real handler" tests: builds a
   fresh, standalone instance and calls `encode_bch` directly, checking the
   hand-derivable known-answer parity byte described in CCSDS reference

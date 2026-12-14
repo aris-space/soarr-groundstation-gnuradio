@@ -60,7 +60,7 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/qa_sdls_process.py` — 6 test methods (`test_001`–`test_006`):
+- `python/soarr/common/qa_sdls_process.py` — 6 test methods (`test_001`–`test_006`):
   input built independently with pycryptodome, fed through the block's
   own `in` port in a running flowgraph with a non-zero nonce, recovering
   the original plaintext in each mode (`test_001` both, `test_002`

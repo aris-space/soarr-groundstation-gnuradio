@@ -60,7 +60,7 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/qa_tc_frame_encoder.py` — 2 test methods (`test_001`–`test_002`),
+- `python/soarr/tc/qa_tc_frame_encoder.py` — 2 test methods (`test_001`–`test_002`),
   each in a running flowgraph: the block's CLTU equal to one built
   independently (header from its bit fields, FECF computed in the test as
   CRC-16/CCITT-FALSE, then scrambled, BCH-encoded and wrapped)

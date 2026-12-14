@@ -14,7 +14,7 @@ from gnuradio import blocks, gr, gr_unittest
 import pmt
 
 from gnuradio.soarr import sdls_process
-from gnuradio.soarr.db_client import TEST_AUTH_KEY, TEST_CRYPT_KEY
+from gnuradio.soarr.common.db_client import TEST_AUTH_KEY, TEST_CRYPT_KEY
 
 NONCE = bytes(range(1, 15))  # non-zero, so it must reach both inner blocks
 COUNTER = 0x1234

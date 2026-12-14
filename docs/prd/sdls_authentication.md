@@ -102,7 +102,7 @@ support for SDLS's other permitted MAC schemes.
 
 ## Test coverage
 
-- `python/soarr/qa_sdls_authentication.py` — 14 test methods
+- `python/soarr/common/qa_sdls_authentication.py` — 14 test methods
   (`test_instance` + `test_001`–`test_013`): `authentication_state=False`
   passthrough, tag correctness verified against an independently computed
   expected CMAC (confirming the payload itself is *not* modified, only a
@@ -119,20 +119,20 @@ support for SDLS's other permitted MAC schemes.
   `authentication_state=False` passthrough path), and a non-PDU input
   rejected even with `authentication_state=False`, proving shape
   validation runs regardless of the flag (`test_013`).
-- `python/soarr/qa_sdls_authentication_round_trip.py` — 10 test methods pairing
+- `python/soarr/common/qa_sdls_authentication_round_trip.py` — 10 test methods pairing
   this block with the real `sdls_authentication_verify`, in file order:
   round trip, tag tamper detection, disabled-authenticate with
   enabled-verify (fails), disabled-verify passthrough, nonce mismatch
   (fails), counter mismatch (fails), payload tamper detection, an
   empty-payload round trip, and multiple sequential messages.
-- `python/soarr/qa_tx_chain.py::test_007_sdls_authentication_real_handler`
+- `python/soarr/tests/qa_tx_chain.py::test_007_sdls_authentication_real_handler`
   — same pattern as the other TX blocks' "real handler" tests: builds a
   **fresh, standalone** instance and calls `add_authentication` directly,
   proving real tag-computation logic and metadata handling but not the
   `msg_connect` wiring (covered separately by
   `test_002_end_to_end_message_routing`, with this block's handler
   shimmed out).
-- `python/soarr/qa_tx_chain.py::test_013_real_chain_reads_nested_metadata`
+- `python/soarr/tests/qa_tx_chain.py::test_013_real_chain_reads_nested_metadata`
   — runs one `data_creator` PDU through the real, wired `inject_db`/
   `db_client` and SDLS/TC handlers, so this block receives metadata in
   the nested shape the pipeline actually produces, and checks that its

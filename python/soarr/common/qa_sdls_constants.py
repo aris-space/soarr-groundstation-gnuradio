@@ -8,7 +8,7 @@
 
 from gnuradio import gr_unittest
 
-from gnuradio.soarr import sdls_constants as sc
+from gnuradio.soarr.common import sdls_constants as sc
 
 
 class qa_sdls_constants(gr_unittest.TestCase):

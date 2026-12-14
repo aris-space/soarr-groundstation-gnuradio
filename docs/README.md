@@ -17,6 +17,7 @@ development setup, and the decision records and PRDs that back them.
    - [0005 — RX path canonical block](adr/0005-rx-path-canonical-block.md)
    - [0006 — Rename gr-sage to gr-soarr](adr/0006-rename-sage-to-soarr.md)
    - [0007 — GRC block tree, labels, and hierarchical blocks](adr/0007-grc-block-tree-and-labels.md)
+   - [0008 — Python folders follow the GRC tree](adr/0008-python-folders-follow-the-grc-tree.md)
 5. `prd/` — one requirements doc per block (33 total, written in
    signal-flow order):
    - [encapsulation_header](prd/encapsulation_header.md)
@@ -64,7 +65,7 @@ docs/
 ├── architecture.md
 ├── development.md
 ├── coding-standards.md
-├── adr/                 six accepted ADRs
+├── adr/                 eight accepted ADRs
 ├── prd/                 one per block, 23 total
 ├── doxygen/             gr_modtool Doxygen setup (C++ API docs)
 ├── CMakeLists.txt       builds doxygen/ when ENABLE_DOXYGEN is on

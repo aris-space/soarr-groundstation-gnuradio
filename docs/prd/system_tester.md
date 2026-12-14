@@ -15,7 +15,7 @@ Ground-tooling, not signal chain
 original vs. received payloads out-of-band, at the end of the pipeline;
 it does not sit inline in either chain and has no per-block error-signal
 port to depend on." No example flowgraph uses it.
-`python/soarr/qa_tx_chain.py`'s `layout` fixture instantiates it
+`python/soarr/tests/qa_tx_chain.py`'s `layout` fixture instantiates it
 alongside the real TX chain, but not `msg_connect`-wired into that
 chain's topology — `test_012_system_tester_tracks_real_tx_chain_output`
 feeds it directly: `handle_original` with the raw pre-chain payload,
@@ -143,7 +143,7 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/qa_system_tester.py` — 18 test methods: construction and
+- `python/soarr/utilities/qa_system_tester.py` — 18 test methods: construction and
   default parameter values (`test_instance`); a `start`→`original`→
   `received` flow with matching payloads, each PDU carrying a
   `telecommand.tc_header.vcid_counter` metadata path, expected to
@@ -174,7 +174,7 @@ None currently.
   its own packet (`test_015`); a real timeout timer still firing after
   its start was claimed and re-keyed (`test_016`); and a timed-out
   unclaimed start skipped by the next packet (`test_017`).
-- `python/soarr/qa_tx_chain.py::test_012_system_tester_tracks_real_tx_chain_output`
+- `python/soarr/tests/qa_tx_chain.py::test_012_system_tester_tracks_real_tx_chain_output`
   — `handle_original`/`handle_received` called directly against the real
   TX chain's own output (not passthrough shims), confirming a packet
   reaches `received_packets` with `lost_packets` staying `0` (see

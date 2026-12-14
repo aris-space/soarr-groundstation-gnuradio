@@ -13,7 +13,7 @@ import pmt
 
 from gnuradio.soarr import (encapsulation_header, encapsulation_parser, key_database, sdls_apply,
                             sdls_process, tc_frame_decoder, tc_frame_encoder)
-from gnuradio.soarr.qa_tc_frame_encoder import _cltu, _crc16_ccitt_false, _tc_header
+from gnuradio.soarr.tc.qa_tc_frame_encoder import _cltu, _crc16_ccitt_false, _tc_header
 
 SCID, VCID = 0x155, 0x12
 IDLE_BITS = [0, 1] * 64  # carrier idle around the CLTU

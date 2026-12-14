@@ -19,7 +19,7 @@ SDLS, SPI, IV, etc.) follow their CCSDS definitions. Per-block detail
 
 ## TX chain
 
-Confirmed via `python/soarr/qa_tx_chain.py`'s `msg_connect` wiring,
+Confirmed via `python/soarr/tests/qa_tx_chain.py`'s `msg_connect` wiring,
 and end to end by the example flowgraphs in
 [`examples/`](../examples/) (`tc_loopback_sim.grc` runs TX → RX in
 software):
@@ -190,7 +190,7 @@ encryption on the header is ciphertext until `sdls_decryption` has run.
 off (`sdls_type` 0 or 2); with encryption (`sdls_type` 1 or 3) it leaves
 the header in the data, and `encapsulation_parser` strips it after
 decryption. Both paths are covered end to end by
-`python/soarr/qa_sdls_rx_chain.py`.
+`python/soarr/tests/qa_sdls_rx_chain.py`.
 
 ## Hierarchical blocks
 

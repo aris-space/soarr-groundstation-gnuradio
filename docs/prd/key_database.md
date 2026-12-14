@@ -66,7 +66,7 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/qa_key_database.py` — 4 test methods (`test_001`–`test_004`),
+- `python/soarr/common/qa_key_database.py` — 4 test methods (`test_001`–`test_004`),
   each feeding the block's own `in` port in a running flowgraph: TX
   merging the dummy entry's test key with the store's counter advancing
   `0, 1` across two messages, so the loop works inside (`test_001`), RX

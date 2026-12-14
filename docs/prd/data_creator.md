@@ -19,7 +19,7 @@ data_creator.out → inject_db.in
 
 Every example flowgraph in [examples/](../../examples/) wires it this way,
 triggered by a message strobe or a push button. Not wired in
-`python/soarr/qa_tx_chain.py`, which posts its PDU to `inject_db`
+`python/soarr/tests/qa_tx_chain.py`, which posts its PDU to `inject_db`
 directly; its unit tests are standalone, via its own qa file.
 
 ## Message ports
@@ -87,7 +87,7 @@ implementation.
 
 ## Test coverage
 
-- `python/soarr/qa_data_creator.py` — 19 test methods (`test_instance` +
+- `python/soarr/utilities/qa_data_creator.py` — 19 test methods (`test_instance` +
   `test_001`–`test_018`): manual-data generation with a real
   `pmt.u8vector` output check, mode-0 random-payload generation via
   `_choose_mode` with a length check, mismatched explicit data and

@@ -148,7 +148,7 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/qa_tm_frame_decoder.py` — test methods `test_001`–`test_014`:
+- `python/soarr/tm/qa_tm_frame_decoder.py` — test methods `test_001`–`test_014`:
   a short packet in one idle-filled frame with its metadata (`test_001`),
   several packets in one frame (`test_002`), a packet split across frames,
   with an exact fit and with fill, from `tm_frame_encoder` (`test_003`),

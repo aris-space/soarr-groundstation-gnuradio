@@ -19,44 +19,68 @@ add_subdirectory(bindings)
 ########################################################################
 # Install python sources
 ########################################################################
-gr_python_install(FILES __init__.py
-    cltu_framer.py
-    cltu_burst_builder.py
-    plop_modulator.py
-    cltu_deframer.py
-    bch_encoder.py
-    lfsr_scrambler.py
-    tc_primary_header.py
-    db_client.py
-    sdls_authentication.py
-    sdls_encryption.py
-    inject_db.py
-    sdls_header.py
-    sdls_header_parser.py
-    sdls_constants.py
-    encapsulation_header.py
-    encapsulation_packet.py
-    fecf.py
-    tm_packets.py
-    encapsulation_parser.py
-    ccsds_reader.py
-    data_creator.py
-    bch_decoder.py
-    lfsr_descrambler.py
-    ccsds_receiver.py
-    sdls_decryption.py
-    sdls_authentication_verify.py
-    sdls_apply.py
-    sdls_process.py
-    key_database.py
-    tc_frame_encoder.py
-    tc_frame_decoder.py
-    tm_randomizer.py
-    tm_cadu_framer.py
-    tm_frame_encoder.py
-    tm_frame_decoder.py
-    acquisition_idle_sequencer.py
-    system_tester.py DESTINATION ${GR_PYTHON_DIR}/gnuradio/soarr)
+# Remove the Python files of an earlier install first: a module that has moved
+# or been renamed since would otherwise stay importable under its old name.
+install(CODE "
+    get_filename_component(_soarr_dir \"${GR_PYTHON_DIR}/gnuradio/soarr\" ABSOLUTE
+                           BASE_DIR \"\${CMAKE_INSTALL_PREFIX}\")
+    file(GLOB_RECURSE _soarr_old \"\$ENV{DESTDIR}\${_soarr_dir}/*.py\")
+    if(_soarr_old)
+        file(REMOVE \${_soarr_old})
+    endif()
+")
+
+# One call per folder: each call installs its files into one directory.
+gr_python_install(FILES __init__.py DESTINATION ${GR_PYTHON_DIR}/gnuradio/soarr)
+
+gr_python_install(FILES common/__init__.py
+    common/cltu_burst_builder.py
+    common/db_client.py
+    common/sdls_authentication.py
+    common/sdls_encryption.py
+    common/inject_db.py
+    common/sdls_header.py
+    common/sdls_header_parser.py
+    common/sdls_constants.py
+    common/encapsulation_header.py
+    common/encapsulation_packet.py
+    common/fecf.py
+    common/encapsulation_parser.py
+    common/sdls_decryption.py
+    common/sdls_authentication_verify.py
+    common/sdls_apply.py
+    common/sdls_process.py
+    common/key_database.py
+    DESTINATION ${GR_PYTHON_DIR}/gnuradio/soarr/common)
+
+gr_python_install(FILES tc/__init__.py
+    tc/cltu_framer.py
+    tc/plop_modulator.py
+    tc/cltu_deframer.py
+    tc/bch_encoder.py
+    tc/lfsr_scrambler.py
+    tc/tc_primary_header.py
+    tc/ccsds_reader.py
+    tc/bch_decoder.py
+    tc/lfsr_descrambler.py
+    tc/ccsds_receiver.py
+    tc/tc_frame_encoder.py
+    tc/tc_frame_decoder.py
+    tc/acquisition_idle_sequencer.py
+    DESTINATION ${GR_PYTHON_DIR}/gnuradio/soarr/tc)
+
+gr_python_install(FILES tm/__init__.py
+    tm/tm_packets.py
+    tm/tm_randomizer.py
+    tm/tm_cadu_framer.py
+    tm/tm_frame_encoder.py
+    tm/tm_frame_decoder.py
+    DESTINATION ${GR_PYTHON_DIR}/gnuradio/soarr/tm)
+
+gr_python_install(FILES utilities/__init__.py
+    utilities/data_creator.py
+    utilities/system_tester.py
+    DESTINATION ${GR_PYTHON_DIR}/gnuradio/soarr/utilities)
 
 ########################################################################
 # Handle the unit tests
@@ -74,73 +98,73 @@ add_custom_target(
 
 
 # LFSR tests
-GR_ADD_TEST(qa_lfsr_scrambler ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_lfsr_scrambler.py)
-GR_ADD_TEST(qa_lfsr_descrambler ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_lfsr_descrambler.py)
-GR_ADD_TEST(qa_lfsr_round_trip ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_lfsr_round_trip.py)
-GR_ADD_TEST(qa_lfsr_receive_chain ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_lfsr_receive_chain.py)
+GR_ADD_TEST(qa_lfsr_scrambler ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tc/qa_lfsr_scrambler.py)
+GR_ADD_TEST(qa_lfsr_descrambler ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tc/qa_lfsr_descrambler.py)
+GR_ADD_TEST(qa_lfsr_round_trip ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tc/qa_lfsr_round_trip.py)
+GR_ADD_TEST(qa_lfsr_receive_chain ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tc/qa_lfsr_receive_chain.py)
 
 # CLTU tests
-GR_ADD_TEST(qa_cltu_framer ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_cltu_framer.py)
-GR_ADD_TEST(qa_cltu_burst_builder ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_cltu_burst_builder.py)
-GR_ADD_TEST(qa_plop_modulator ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_plop_modulator.py)
-GR_ADD_TEST(qa_cltu_deframer ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_cltu_deframer.py)
+GR_ADD_TEST(qa_cltu_framer ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tc/qa_cltu_framer.py)
+GR_ADD_TEST(qa_cltu_burst_builder ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/common/qa_cltu_burst_builder.py)
+GR_ADD_TEST(qa_plop_modulator ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tc/qa_plop_modulator.py)
+GR_ADD_TEST(qa_cltu_deframer ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tc/qa_cltu_deframer.py)
 
 # BCH tests
-GR_ADD_TEST(qa_bch_encoder ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_bch_encoder.py)
-GR_ADD_TEST(qa_bch_decoder ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_bch_decoder.py)
-GR_ADD_TEST(qa_bch_round_trip ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_bch_round_trip.py)
+GR_ADD_TEST(qa_bch_encoder ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tc/qa_bch_encoder.py)
+GR_ADD_TEST(qa_bch_decoder ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tc/qa_bch_decoder.py)
+GR_ADD_TEST(qa_bch_round_trip ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tc/qa_bch_round_trip.py)
 
 # LFSR + BCH + CLTU chain test
-GR_ADD_TEST(qa_lfsr_cltu_bch_chain ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_lfsr_cltu_bch_chain.py)
+GR_ADD_TEST(qa_lfsr_cltu_bch_chain ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tc/qa_lfsr_cltu_bch_chain.py)
 
 # Database tests
-GR_ADD_TEST(qa_db_client ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_db_client.py)
-GR_ADD_TEST(qa_inject_db ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_inject_db.py)
+GR_ADD_TEST(qa_db_client ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/common/qa_db_client.py)
+GR_ADD_TEST(qa_inject_db ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/common/qa_inject_db.py)
 
 # TC primary header tests
-GR_ADD_TEST(qa_tc_primary_header ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_tc_primary_header.py)
-GR_ADD_TEST(qa_tc_primary_header_db_client_integration ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_tc_primary_header_db_client_integration.py)
+GR_ADD_TEST(qa_tc_primary_header ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tc/qa_tc_primary_header.py)
+GR_ADD_TEST(qa_tc_primary_header_db_client_integration ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tc/qa_tc_primary_header_db_client_integration.py)
 
 # SDLS tests
-GR_ADD_TEST(qa_sdls_encryption ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_sdls_encryption.py)
-GR_ADD_TEST(qa_sdls_authentication ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_sdls_authentication.py)
-GR_ADD_TEST(qa_sdls_header ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_sdls_header.py)
-GR_ADD_TEST(qa_sdls_constants ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_sdls_constants.py)
+GR_ADD_TEST(qa_sdls_encryption ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/common/qa_sdls_encryption.py)
+GR_ADD_TEST(qa_sdls_authentication ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/common/qa_sdls_authentication.py)
+GR_ADD_TEST(qa_sdls_header ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/common/qa_sdls_header.py)
+GR_ADD_TEST(qa_sdls_constants ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/common/qa_sdls_constants.py)
 
 # Encapsulation tests
-GR_ADD_TEST(qa_encapsulation_header ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_encapsulation_header.py)
-GR_ADD_TEST(qa_encapsulation_packet ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_encapsulation_packet.py)
-GR_ADD_TEST(qa_fecf ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_fecf.py)
-GR_ADD_TEST(qa_tm_packets ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_tm_packets.py)
-GR_ADD_TEST(qa_encapsulation_parser ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_encapsulation_parser.py)
+GR_ADD_TEST(qa_encapsulation_header ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/common/qa_encapsulation_header.py)
+GR_ADD_TEST(qa_encapsulation_packet ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/common/qa_encapsulation_packet.py)
+GR_ADD_TEST(qa_fecf ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/common/qa_fecf.py)
+GR_ADD_TEST(qa_tm_packets ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tm/qa_tm_packets.py)
+GR_ADD_TEST(qa_encapsulation_parser ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/common/qa_encapsulation_parser.py)
 
 # Reception tests
-GR_ADD_TEST(qa_ccsds_receiver ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_ccsds_receiver.py)
-GR_ADD_TEST(qa_ccsds_reader ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_ccsds_reader.py)
+GR_ADD_TEST(qa_ccsds_receiver ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tc/qa_ccsds_receiver.py)
+GR_ADD_TEST(qa_ccsds_reader ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tc/qa_ccsds_reader.py)
 
 # SDLS RX tests
-GR_ADD_TEST(qa_sdls_decryption ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_sdls_decryption.py)
-GR_ADD_TEST(qa_sdls_encryption_round_trip ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_sdls_encryption_round_trip.py)
-GR_ADD_TEST(qa_sdls_authentication_verify ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_sdls_authentication_verify.py)
-GR_ADD_TEST(qa_sdls_authentication_round_trip ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_sdls_authentication_round_trip.py)
-GR_ADD_TEST(qa_sdls_rx_chain ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_sdls_rx_chain.py)
-GR_ADD_TEST(qa_sdls_apply ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_sdls_apply.py)
-GR_ADD_TEST(qa_sdls_process ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_sdls_process.py)
-GR_ADD_TEST(qa_sdls_header_parser ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_sdls_header_parser.py)
-GR_ADD_TEST(qa_tm_sdls_chain ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_tm_sdls_chain.py)
-GR_ADD_TEST(qa_key_database ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_key_database.py)
-GR_ADD_TEST(qa_tc_frame_encoder ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_tc_frame_encoder.py)
-GR_ADD_TEST(qa_tc_frame_decoder ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_tc_frame_decoder.py)
-GR_ADD_TEST(qa_tm_randomizer ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_tm_randomizer.py)
-GR_ADD_TEST(qa_tm_cadu_framer ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_tm_cadu_framer.py)
-GR_ADD_TEST(qa_tm_frame_encoder ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_tm_frame_encoder.py)
-GR_ADD_TEST(qa_tm_frame_decoder ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_tm_frame_decoder.py)
-GR_ADD_TEST(qa_tm_reed_solomon ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_tm_reed_solomon.py)
+GR_ADD_TEST(qa_sdls_decryption ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/common/qa_sdls_decryption.py)
+GR_ADD_TEST(qa_sdls_encryption_round_trip ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/common/qa_sdls_encryption_round_trip.py)
+GR_ADD_TEST(qa_sdls_authentication_verify ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/common/qa_sdls_authentication_verify.py)
+GR_ADD_TEST(qa_sdls_authentication_round_trip ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/common/qa_sdls_authentication_round_trip.py)
+GR_ADD_TEST(qa_sdls_rx_chain ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/qa_sdls_rx_chain.py)
+GR_ADD_TEST(qa_sdls_apply ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/common/qa_sdls_apply.py)
+GR_ADD_TEST(qa_sdls_process ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/common/qa_sdls_process.py)
+GR_ADD_TEST(qa_sdls_header_parser ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/common/qa_sdls_header_parser.py)
+GR_ADD_TEST(qa_tm_sdls_chain ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/qa_tm_sdls_chain.py)
+GR_ADD_TEST(qa_key_database ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/common/qa_key_database.py)
+GR_ADD_TEST(qa_tc_frame_encoder ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tc/qa_tc_frame_encoder.py)
+GR_ADD_TEST(qa_tc_frame_decoder ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tc/qa_tc_frame_decoder.py)
+GR_ADD_TEST(qa_tm_randomizer ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tm/qa_tm_randomizer.py)
+GR_ADD_TEST(qa_tm_cadu_framer ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tm/qa_tm_cadu_framer.py)
+GR_ADD_TEST(qa_tm_frame_encoder ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tm/qa_tm_frame_encoder.py)
+GR_ADD_TEST(qa_tm_frame_decoder ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tm/qa_tm_frame_decoder.py)
+GR_ADD_TEST(qa_tm_reed_solomon ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tm/qa_tm_reed_solomon.py)
 
 # Acquisition/idle sequence tests
-GR_ADD_TEST(qa_acquisition_idle_sequencer ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_acquisition_idle_sequencer.py)
+GR_ADD_TEST(qa_acquisition_idle_sequencer ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tc/qa_acquisition_idle_sequencer.py)
 
 # Chain and test-tooling tests
-GR_ADD_TEST(qa_tx_chain ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_tx_chain.py)
-GR_ADD_TEST(qa_data_creator ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_data_creator.py)
-GR_ADD_TEST(qa_system_tester ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_system_tester.py)
+GR_ADD_TEST(qa_tx_chain ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/qa_tx_chain.py)
+GR_ADD_TEST(qa_data_creator ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/utilities/qa_data_creator.py)
+GR_ADD_TEST(qa_system_tester ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/utilities/qa_system_tester.py)

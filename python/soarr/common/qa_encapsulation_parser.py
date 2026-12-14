@@ -10,7 +10,7 @@ from gnuradio import gr_unittest
 import pmt
 
 from gnuradio.soarr import encapsulation_header, encapsulation_parser
-from gnuradio.soarr import encapsulation_packet as ep
+from gnuradio.soarr.common import encapsulation_packet as ep
 
 
 class qa_encapsulation_parser(gr_unittest.TestCase):

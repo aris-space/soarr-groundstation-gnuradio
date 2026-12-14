@@ -72,13 +72,13 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/qa_sdls_header_parser.py` — 4 test methods
+- `python/soarr/common/qa_sdls_header_parser.py` — 4 test methods
   (`test_001`–`test_004`): a header built by `sdls_header` parsed back to
   its SPI and counter with the rest of the payload unchanged and the
   input metadata kept (`test_001`), other keys under `sdls` kept
   (`test_002`), malformed input and a payload shorter than the header
   dropped (`test_003`), and a publish failure caught (`test_004`).
-- `python/soarr/qa_tm_sdls_chain.py` — 2 test methods: the whole TM chain
+- `python/soarr/tests/qa_tm_sdls_chain.py` — 2 test methods: the whole TM chain
   above, from `data_creator` to the decrypted data, with the metadata
   cleared between the frame encoder and the frame decoder as on a real
   link, returning the original payload in each SDLS mode (`test_001`),

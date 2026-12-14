@@ -13,9 +13,9 @@ from gnuradio import blocks, gr, gr_unittest
 import pmt
 
 from gnuradio.soarr import key_database
-from gnuradio.soarr.db_client import TEST_CRYPT_KEY
+from gnuradio.soarr.common.db_client import TEST_CRYPT_KEY
 
-EXAMPLE_DB = Path(__file__).resolve().parents[2] / "examples" / "db_client_example.yaml"
+EXAMPLE_DB = Path(__file__).resolve().parents[3] / "examples" / "db_client_example.yaml"
 
 
 def _nested(meta, path):

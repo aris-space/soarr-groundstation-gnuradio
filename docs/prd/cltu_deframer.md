@@ -21,7 +21,7 @@ Also feeds the separate, internal-testing-only chain documented in
 [ADR-0005](../adr/0005-rx-path-canonical-block.md):
 `cltu_deframer → bch_decoder → lfsr_descrambler`. Both paths are
 exercised end to end from the real TX blocks by
-`python/soarr/qa_lfsr_receive_chain.py` (`test_005`, `test_006`).
+`python/soarr/tc/qa_lfsr_receive_chain.py` (`test_005`, `test_006`).
 
 ## Message ports / stream port
 
@@ -130,7 +130,7 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/qa_cltu_deframer.py` — 21 test methods (`test_instance`
+- `python/soarr/tc/qa_cltu_deframer.py` — 21 test methods (`test_instance`
   + `test_001`–`test_007`, `test_010`–`test_022`). Via `_process_bytes`:
   single-codeword CLTU extraction, extraction after leading/trailing
   noise, input split across two calls, multiple CLTUs in one chunk,
@@ -151,7 +151,7 @@ None currently.
   `start` stream tags → this block → `message_debug` — through
   `general_work`, with two CLTUs and a spurious tag inside the first one
   that must not produce output.
-- `python/soarr/qa_lfsr_receive_chain.py::test_005`/`test_006` — TX
+- `python/soarr/tc/qa_lfsr_receive_chain.py::test_005`/`test_006` — TX
   (`lfsr_scrambler → bch_encoder → cltu_framer`) to RX round trips of
   multi-codeword frames, through `bch_decoder → lfsr_descrambler` and
   through `ccsds_receiver` respectively.

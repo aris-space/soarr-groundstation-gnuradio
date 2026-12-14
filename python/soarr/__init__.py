@@ -33,37 +33,40 @@ try:
 except ModuleNotFoundError:
     pass
 
-# import any pure python here
-from .cltu_framer import cltu_framer
-from .cltu_burst_builder import cltu_burst_builder
-from .plop_modulator import plop_modulator
-from .bch_encoder import bch_encoder
-from .lfsr_scrambler import lfsr_scrambler
-from .tc_primary_header import tc_primary_header
-from .db_client import db_client
-from .sdls_authentication import sdls_authentication
-from .sdls_encryption import sdls_encryption
-from .inject_db import inject_db
-from .sdls_header import sdls_header
-from .sdls_header_parser import sdls_header_parser
-from .encapsulation_header import encapsulation_header
-from .encapsulation_parser import encapsulation_parser
-from .ccsds_reader import ccsds_reader
-from .data_creator import data_creator
-from .bch_decoder import bch_decoder
-from .cltu_deframer import cltu_deframer
-from .lfsr_descrambler import lfsr_descrambler
-from .ccsds_receiver import ccsds_receiver
-from .sdls_decryption import sdls_decryption
-from .sdls_authentication_verify import sdls_authentication_verify
-from .sdls_apply import sdls_apply
-from .sdls_process import sdls_process
-from .key_database import key_database
-from .tc_frame_encoder import tc_frame_encoder
-from .tc_frame_decoder import tc_frame_decoder
-from .tm_randomizer import tm_randomizer
-from .tm_cadu_framer import tm_cadu_framer
-from .tm_frame_encoder import tm_frame_encoder
-from .tm_frame_decoder import tm_frame_decoder
-from .acquisition_idle_sequencer import acquisition_idle_sequencer
-from .system_tester import system_tester
+# Every block is importable from gnuradio.soarr itself, whichever folder it is in
+from .common.cltu_burst_builder import cltu_burst_builder
+from .common.db_client import db_client
+from .common.sdls_authentication import sdls_authentication
+from .common.sdls_encryption import sdls_encryption
+from .common.inject_db import inject_db
+from .common.sdls_header import sdls_header
+from .common.sdls_header_parser import sdls_header_parser
+from .common.encapsulation_header import encapsulation_header
+from .common.encapsulation_parser import encapsulation_parser
+from .common.sdls_decryption import sdls_decryption
+from .common.sdls_authentication_verify import sdls_authentication_verify
+from .common.sdls_apply import sdls_apply
+from .common.sdls_process import sdls_process
+from .common.key_database import key_database
+
+from .tc.cltu_framer import cltu_framer
+from .tc.plop_modulator import plop_modulator
+from .tc.bch_encoder import bch_encoder
+from .tc.lfsr_scrambler import lfsr_scrambler
+from .tc.tc_primary_header import tc_primary_header
+from .tc.ccsds_reader import ccsds_reader
+from .tc.bch_decoder import bch_decoder
+from .tc.cltu_deframer import cltu_deframer
+from .tc.lfsr_descrambler import lfsr_descrambler
+from .tc.ccsds_receiver import ccsds_receiver
+from .tc.tc_frame_encoder import tc_frame_encoder
+from .tc.tc_frame_decoder import tc_frame_decoder
+from .tc.acquisition_idle_sequencer import acquisition_idle_sequencer
+
+from .tm.tm_randomizer import tm_randomizer
+from .tm.tm_cadu_framer import tm_cadu_framer
+from .tm.tm_frame_encoder import tm_frame_encoder
+from .tm.tm_frame_decoder import tm_frame_decoder
+
+from .utilities.data_creator import data_creator
+from .utilities.system_tester import system_tester

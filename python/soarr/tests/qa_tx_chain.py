@@ -21,8 +21,8 @@ from gnuradio.soarr import cltu_framer
 from gnuradio.soarr import data_creator
 from gnuradio.soarr import db_client
 from gnuradio.soarr import encapsulation_header
-from gnuradio.soarr import encapsulation_packet
-from gnuradio.soarr.db_client import TEST_AUTH_KEY, TEST_CRYPT_KEY
+from gnuradio.soarr.common import encapsulation_packet
+from gnuradio.soarr.common.db_client import TEST_AUTH_KEY, TEST_CRYPT_KEY
 from gnuradio.soarr import lfsr_scrambler
 from gnuradio.soarr import sdls_authentication
 from gnuradio.soarr import sdls_encryption
@@ -304,7 +304,7 @@ class qa_tx_chain(gr_unittest.TestCase):
 
         # Use a real db_client instance with the example YAML
         # to verify it can resolve two distinct SPI entries for the same SCID and that the returned metadata contains expected fields with different values.
-        yaml_path = Path(__file__).resolve().parents[2] / "examples" / "db_client_example.yaml"
+        yaml_path = Path(__file__).resolve().parents[3] / "examples" / "db_client_example.yaml"
         client = db_client(type=1, yaml_path=str(yaml_path))
 
         # Capture the db_callback outputs

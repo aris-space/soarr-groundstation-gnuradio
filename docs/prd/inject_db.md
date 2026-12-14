@@ -27,7 +27,7 @@ RX: ccsds_reader.debug → inject_db.in
 
 The TX instance's `db_call`/`db_callback` wiring to `db_client` and its
 `out → encapsulation_header.in` connection are confirmed via
-`python/soarr/qa_tx_chain.py`'s `msg_connect` wiring; its `in` port is
+`python/soarr/tests/qa_tx_chain.py`'s `msg_connect` wiring; its `in` port is
 fed by posting a PDU directly to the block in that test, not via
 `msg_connect`; the example flowgraphs wire `data_creator.out →
 inject_db.in`. The RX
@@ -157,7 +157,7 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/qa_inject_db.py` — 36 test methods (`test_instance` +
+- `python/soarr/common/qa_inject_db.py` — 36 test methods (`test_instance` +
   `test_001`–`test_035`): a valid `in` PDU (with nested `telecommand`/
   `sdls` metadata) emitting a `db_call`, a missing required key and a
   non-integer `scid` each emitting nothing, a `db_callback` with valid

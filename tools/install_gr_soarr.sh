@@ -170,9 +170,9 @@ import importlib.util
 import pathlib
 import sys
 
-spec = importlib.util.find_spec("gnuradio.soarr.bch_decoder")
+spec = importlib.util.find_spec("gnuradio.soarr.tc.bch_decoder")
 if spec is None or not spec.origin:
-    print("ERROR: gnuradio.soarr.bch_decoder not found after install", file=sys.stderr)
+    print("ERROR: gnuradio.soarr.tc.bch_decoder not found after install", file=sys.stderr)
     raise SystemExit(1)
 
 origin = pathlib.Path(spec.origin).resolve()

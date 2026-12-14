@@ -13,9 +13,10 @@ from Crypto.Hash import CMAC
 from gnuradio import blocks, gr, gr_unittest
 import pmt
 
-from gnuradio.soarr import (bch_encoder, encapsulation_header, encapsulation_packet, key_database,
-                            lfsr_scrambler, sdls_apply, tc_frame_encoder)
-from gnuradio.soarr.db_client import TEST_AUTH_KEY, TEST_CRYPT_KEY
+from gnuradio.soarr import (bch_encoder, encapsulation_header, key_database, lfsr_scrambler, sdls_apply,
+                            tc_frame_encoder)
+from gnuradio.soarr.common import encapsulation_packet
+from gnuradio.soarr.common.db_client import TEST_AUTH_KEY, TEST_CRYPT_KEY
 
 SCID, VCID = 0x155, 0x12
 START, TAIL = bytes.fromhex("eb90"), bytes.fromhex("c5c5c5c5c5c5c579")

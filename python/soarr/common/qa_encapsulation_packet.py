@@ -8,7 +8,7 @@
 
 from gnuradio import gr_unittest
 
-from gnuradio.soarr import encapsulation_packet as ep
+from gnuradio.soarr.common import encapsulation_packet as ep
 
 
 class qa_encapsulation_packet(gr_unittest.TestCase):

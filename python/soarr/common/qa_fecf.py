@@ -8,7 +8,7 @@
 
 from gnuradio import gr_unittest
 
-from gnuradio.soarr.fecf import FECF_BYTES, FECF_CRC, fecf_crc
+from gnuradio.soarr.common.fecf import FECF_BYTES, FECF_CRC, fecf_crc
 
 
 class qa_fecf(gr_unittest.TestCase):

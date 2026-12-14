@@ -12,7 +12,7 @@ from gnuradio import blocks, gr, gr_unittest
 import pmt
 
 from gnuradio.soarr import sdls_apply, sdls_authentication, sdls_encryption, sdls_header
-from gnuradio.soarr.db_client import TEST_AUTH_KEY, TEST_CRYPT_KEY
+from gnuradio.soarr.common.db_client import TEST_AUTH_KEY, TEST_CRYPT_KEY
 
 NONCE = bytes(range(1, 15))  # non-zero, so it must reach both inner blocks
 PAYLOAD = bytes([0x10, 0x20, 0x30, 0x40, 0x50])

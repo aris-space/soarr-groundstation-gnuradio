@@ -13,7 +13,7 @@ from gnuradio import gr, gr_unittest
 import pmt
 
 from gnuradio.soarr import db_client
-from gnuradio.soarr.db_client import TEST_AUTH_KEY, TEST_CRYPT_KEY
+from gnuradio.soarr.common.db_client import TEST_AUTH_KEY, TEST_CRYPT_KEY
 
 class qa_db_client(gr_unittest.TestCase):
 

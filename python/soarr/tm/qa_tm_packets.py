@@ -8,7 +8,7 @@
 
 from gnuradio import gr_unittest
 
-from gnuradio.soarr.tm_packets import is_idle, is_space_packet, packet_header_length, packet_length
+from gnuradio.soarr.tm.tm_packets import is_idle, is_space_packet, packet_header_length, packet_length
 
 
 class qa_tm_packets(gr_unittest.TestCase):

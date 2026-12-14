@@ -19,7 +19,7 @@ inject_db.db_call → db_client.db_call
 db_client.db_callback → inject_db.db_callback
 ```
 
-Confirmed via `python/soarr/qa_tx_chain.py`'s `msg_connect` wiring
+Confirmed via `python/soarr/tests/qa_tx_chain.py`'s `msg_connect` wiring
 (TX instance); the RX instance's wiring is documented in
 [architecture.md](../architecture.md) only.
 
@@ -150,7 +150,7 @@ None — this block is pure key/counter lookup, not a CCSDS-defined layer.
 
 ## Test coverage
 
-- `python/soarr/qa_db_client.py` — 29 test methods (`test_instance` +
+- `python/soarr/common/qa_db_client.py` — 29 test methods (`test_instance` +
   `test_001`–`test_028`): a dummy-mode lookup returning every expected
   field and incrementing both counters across two calls, a missing
   `scid`/`spi` and an unknown `scid`/`spi` each emitting nothing, YAML

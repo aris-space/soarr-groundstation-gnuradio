@@ -43,7 +43,7 @@ either signal chain by any `.grc` flowgraph in this repo. Used two ways:
 Also feeds the separate, internal-testing-only chain documented in
 [ADR-0005](../adr/0005-rx-path-canonical-block.md):
 `cltu_deframer → bch_decoder → lfsr_descrambler`, exercised by
-`python/soarr/qa_lfsr_receive_chain.py`.
+`python/soarr/tc/qa_lfsr_receive_chain.py`.
 
 ## Message ports
 
@@ -145,7 +145,7 @@ hand-derived vector alone.
 
 ## Test coverage
 
-- `python/soarr/qa_lfsr_descrambler.py` — 12 test methods (`test_instance`
+- `python/soarr/tc/qa_lfsr_descrambler.py` — 12 test methods (`test_instance`
   + `test_001`-`test_011`): construction with default and custom
   parameters, an independent-source known-answer descramble (see CCSDS
   reference above), PDU metadata identity preserved, output length
@@ -155,12 +155,12 @@ hand-derived vector alone.
   through the real handler, `scramble_reset=True` restarting the
   sequence while `False` keeps it running (`test_010`), and `filled`
   never restarting it, `True` or `False` (`test_011`).
-- `python/soarr/qa_lfsr_round_trip.py` — 3 test methods
+- `python/soarr/tc/qa_lfsr_round_trip.py` — 3 test methods
   (`test_instance` + `test_001`-`test_002`): `lfsr_scrambler` →
   `lfsr_descrambler` round trip recovers the original payload and
   preserves metadata, using a live scrambler instance rather than a fixed
   vector.
-- `python/soarr/qa_lfsr_receive_chain.py::test_001_end_to_end_receive`
+- `python/soarr/tc/qa_lfsr_receive_chain.py::test_001_end_to_end_receive`
   and `test_005_multi_codeword_frames_round_trip` — this block as part of
   the full `cltu_deframer → bch_decoder → lfsr_descrambler` chain (see
   [bch_decoder.md](bch_decoder.md)'s Test coverage for this file's other,

@@ -10,7 +10,7 @@ from construct import If, Struct, BitStruct, BitsInteger as Bits, Int16ub, Bytes
 from gnuradio import gr
 import pmt
 
-from . import encapsulation_packet
+from ..common import encapsulation_packet
 
 class ccsds_reader(gr.basic_block):
     """
