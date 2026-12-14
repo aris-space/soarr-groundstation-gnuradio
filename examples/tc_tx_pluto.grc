@@ -52,7 +52,7 @@ blocks:
   id: variable
   parameters:
     comment: ''
-    value: '1'
+    value: '4'
   states:
     bus_sink: false
     bus_source: false
@@ -223,7 +223,7 @@ blocks:
     scid: SCID
     sdls_counter: '0'
     spi: SPI
-    vcid: '0'
+    vcid: '4'
   states:
     bus_sink: false
     bus_source: false
@@ -368,15 +368,16 @@ blocks:
   parameters:
     affinity: ''
     alias: ''
-    comment: ''
     auto_reset_counters: 'False'
+    comment: ''
     db_type: '0'
     maxoutbuf: '0'
     minoutbuf: '0'
     role: '"tx"'
     scid: SCID
+    service: '"authentication"'
     spi: SPI
-    vcid: '18'
+    vcid: '4'
     yaml_path: ''
   states:
     bus_sink: false
@@ -397,7 +398,7 @@ blocks:
     minoutbuf: '0'
     nonce_hex: '0000000000000000'
     scid: '0'
-    sdls_mode: '2'
+    sdls: 'True'
     vcid: '0'
   states:
     bus_sink: false

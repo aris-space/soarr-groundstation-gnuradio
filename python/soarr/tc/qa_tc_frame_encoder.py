@@ -76,7 +76,7 @@ class qa_tc_frame_encoder(gr_unittest.TestCase):
 
     def test_001_cltu_matches_the_ccsds_construction(self):
         data = bytes(range(20))
-        dut = tc_frame_encoder(scid=SCID, vcid=VCID, sdls_mode=0)
+        dut = tc_frame_encoder(scid=SCID, vcid=VCID, sdls=False)
         _, (cltu,) = self._run(dut, dut, pmt.cons(pmt.make_dict(), pmt.init_u8vector(len(data), list(data))))
 
         frame = _tc_header(len(data)) + data
@@ -97,7 +97,7 @@ class qa_tc_frame_encoder(gr_unittest.TestCase):
         meta = pmt.dict_add(pmt.make_dict(), pmt.intern("telecommand"), pmt.dict_add(pmt.make_dict(), pmt.intern("tc_header"), tc))
         meta = pmt.dict_add(meta, pmt.intern("sdls"), pmt.dict_add(pmt.make_dict(), pmt.intern("security_header"), header))
 
-        keys, encap, encoder = key_database(role="tx"), encapsulation_header(), tc_frame_encoder(sdls_mode=3, nonce=nonce)
+        keys, encap, encoder = key_database(role="tx"), encapsulation_header(), tc_frame_encoder(nonce=nonce)
         tb = gr.top_block()
         tb.msg_connect((keys, "out"), (encap, "in"))
         tb.msg_connect((encap, "out"), (encoder, "in"))
@@ -128,7 +128,7 @@ class qa_tc_frame_encoder(gr_unittest.TestCase):
         self.assertEqual(cltu, _cltu(frame))
 
     def test_003_invalid_settings_raise(self):
-        for kwargs in ({"scid": 1024}, {"vcid": 64}, {"sdls_mode": 4}, {"nonce": bytes(14)}):
+        for kwargs in ({"scid": 1024}, {"vcid": 64}, {"nonce": bytes(14)}):
             with self.assertRaises(ValueError, msg=str(kwargs)):
                 tc_frame_encoder(**kwargs)
 

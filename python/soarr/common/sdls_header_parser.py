@@ -18,10 +18,10 @@ SECURITY_HEADER = pmt.intern("security_header")
 
 class sdls_header_parser(gr.basic_block):
     """
-    Read a transfer frame's SCID, VCID and SDLS Security Header into the
-    metadata, where the RX Key Database and SDLS Process look for them. The
-    frame itself passes through unchanged: its MAC covers these bytes, so
-    they can only be removed once it is verified.
+    Read a transfer frame's SCID, VCID and Security Parameter Index (SPI)
+    into the metadata, where the RX Key Database looks up the frame's
+    security association. Only that tells what follows the SPI, so SDLS
+    Process reads the rest. The frame itself passes through unchanged.
     """
 
     def __init__(self, frame_type: str = sdls_frame.TC):
@@ -49,36 +49,27 @@ class sdls_header_parser(gr.basic_block):
         Publishes:
             "out" (pmt_pair): the same frame, and the metadata plus
                 scid, vcid (int): from the primary header.
-                sdls.security_header:
-                    spi, security_param_index (int): the SPI.
-                    sdls_counter, initialization_vector (uint64): the
-                        counter; a PMT long is only 32 bits signed on
-                        Windows.
-                Other keys under `sdls` are kept.
+                sdls.security_header.spi, .security_param_index (int): the
+                    SPI. Other keys under `sdls` are kept.
 
         Drops when:
             - msg is not a PDU with a dict and a u8vector (error - the frame passed its FECF check, not raw RF noise)
-            - the frame is shorter than its headers and the security header (error - same)
+            - the frame is shorter than its headers and the SPI (error - same)
             - parsing or publishing fails (error - same)
         """
         try:
             meta, frame = sdls_frame.unpack(msg)
             start = sdls_frame.header_bytes(frame, self.frame_type)
-            header = frame[start:start + sdls_frame.SECURITY_HEADER_BYTES]
-            if len(header) < sdls_frame.SECURITY_HEADER_BYTES:
-                raise ValueError(f"{len(frame)} bytes hold no complete security header")
-            spi = int.from_bytes(header[:SPI_BYTES], "big")
-            counter = int.from_bytes(header[SPI_BYTES:], "big")
+            if len(frame) < start + SPI_BYTES:
+                raise ValueError(f"{len(frame)} bytes hold no security header")
+            spi = pmt.from_long(int.from_bytes(frame[start:start + SPI_BYTES], "big"))
             if self.frame_type == sdls_frame.TC:
                 scid, vcid = ((frame[0] & 0x03) << 8) | frame[1], frame[2] >> 2
             else:
                 scid, vcid = ((frame[0] & 0x3F) << 4) | (frame[1] >> 4), (frame[1] >> 1) & 0b111
 
-            fields = pmt.make_dict()
-            for key, value in (("spi", pmt.from_long(spi)), ("security_param_index", pmt.from_long(spi)),
-                               ("sdls_counter", pmt.from_uint64(counter)),
-                               ("initialization_vector", pmt.from_uint64(counter))):
-                fields = pmt.dict_add(fields, pmt.intern(key), value)
+            fields = pmt.dict_add(pmt.make_dict(), pmt.intern("spi"), spi)
+            fields = pmt.dict_add(fields, pmt.intern("security_param_index"), spi)
             sdls = pmt.dict_ref(meta, SDLS, pmt.make_dict())
             meta = pmt.dict_add(meta, SDLS, pmt.dict_add(sdls, SECURITY_HEADER, fields))
             meta = pmt.dict_add(meta, pmt.intern("scid"), pmt.from_long(scid))

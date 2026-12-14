@@ -96,6 +96,30 @@ class qa_sdls_frame(gr_unittest.TestCase):
         with self.assertRaises(ValueError):
             sdls_frame.check_frame_type("aos")
 
+    # SPI 2, counter 4, MAC 16 bytes.
+    def test_010_lengths_by_service(self):
+        for service, header, added in (("none", 2, 2), ("authentication", 6, 22), ("authenticated_encryption", 6, 22)):
+            self.assertEqual(sdls_frame.security_header_bytes(service), header)
+            self.assertEqual(sdls_frame.added_bytes(service), added)
+
+    def test_011_read_service(self):
+        self.assertEqual(sdls_frame.read_service(_meta(sdls_service=pmt.intern("none"))), "none")
+        for meta in (_meta(), _meta(sdls_service=pmt.PMT_NIL), _meta(sdls_service=pmt.intern("encryption")),
+                     _meta(sdls_service=pmt.from_long(1))):
+            with self.assertRaises(ValueError):
+                sdls_frame.read_service(meta)
+
+    def test_012_set_counter_keeps_other_keys(self):
+        header = _meta(spi=pmt.from_long(4), sdls_counter=pmt.from_long(1))
+        meta = _meta(frame_id=pmt.from_long(7), sdls=_meta(note=pmt.PMT_T, security_header=header))
+        for start, keys in ((pmt.make_dict(), 1), (meta, 2)):
+            out = sdls_frame.set_counter(start, 2**32 - 1)
+            self.assertEqual(sdls_frame.read_counter(out), 2**32 - 1)
+            sdls = pmt.dict_ref(out, pmt.intern("sdls"), pmt.PMT_NIL)
+            self.assertEqual(pmt.length(pmt.dict_keys(out)), keys)
+            self.assertEqual(pmt.length(pmt.dict_keys(sdls)), keys)
+        self.assertEqual(sdls_frame.read_field(out, "spi", 0xFFFF), 4)
+
 
 if __name__ == '__main__':
     gr_unittest.run(qa_sdls_frame)

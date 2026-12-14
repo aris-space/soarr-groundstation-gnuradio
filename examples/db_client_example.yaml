@@ -1,36 +1,79 @@
-# Example local database for soarr.db_client (type=1).
+# Example local database for soarr.db_client (type=1): one entry per
+# security association of the SOARR link, for spacecraft 341.
 #
-# Usage in GRC: set db_client.type to 1 and db_client.yaml_path to this
-# file's path. See examples/README for every field and the alternative
+# Usage in GRC: set the Key Database to Local YAML and give it this file's
+# path. See examples/README for every field and the alternative
 # nested-by-SCID layout.
 #
-# Entries are looked up by SCID + SPI; the entry names ("18", "5") are
-# labels only. Keys are AES-256 (32 bytes = 64 hex characters) and are
-# well-known test patterns: never use them with a real spacecraft.
+# Entries are looked up by SCID + SPI; the entry names are labels only.
+# Keys are AES-256 (32 bytes = 64 hex characters) and are well-known test
+# patterns: never use them with a real spacecraft.
 #
-# key_state: "active" or "inactive" for enc and auth (active if left out).
-# An inactive key is not handed out, so the SDLS step that needs it drops
-# the frame.
+# service: what is done to the frames of this SPI.
+#   none                      only the SPI is sent: no keys, no counter
+#   authentication            a MAC over the whole frame
+#   authenticated_encryption  the same, and the data field encrypted
+#
+# key_state (optional): "active" or "inactive" for enc and auth, active if
+# left out. An inactive key is not handed out, so the SDLS step that needs
+# it drops the frame.
 
 entries:
-  "18":
+  # Telemetry (TM)
+  SA_DL_PUBLIC:  # the beacon
     SCID: 341
     SPI: 1
-    VCID: 18
-    encryption_key: "00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF"
-    authentication_key: "FFEEDDCCBBAA99887766554433221100FFEEDDCCBBAA99887766554433221100"
-    sdls_counter: 0
-    key_state:
-      enc: active
-      auth: active
+    VCID: 1
+    service: none
 
-  "5":
+  SA_DL_SESSION:
     SCID: 341
     SPI: 2
+    VCID: 2
+    service: authentication
+    authentication_key: "2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A2A"
+
+  SA_DL_BACKUP:
+    SCID: 341
+    SPI: 3
+    VCID: 3
+    service: authentication
+    authentication_key: "3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A3A"
+
+  # Telecommand (TC)
+  SA_UL_SESSION:
+    SCID: 341
+    SPI: 4
+    VCID: 4
+    service: authenticated_encryption
+    encryption_key: "4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E4E"
+    authentication_key: "4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A4A"
+    sdls_counter: 0
+
+  SA_UL_BACKUP:
+    SCID: 341
+    SPI: 5
     VCID: 5
-    encryption_key: "11223344556677889900AABBCCDDEEFF11223344556677889900AABBCCDDEEFF"
-    authentication_key: "00FFEEDDCCBBAA99887766554433221100FFEEDDCCBBAA998877665544332211"
+    service: authenticated_encryption
+    encryption_key: "5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E"
+    authentication_key: "5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A5A"
     sdls_counter: 120
     key_state:
       enc: active
       auth: active
+
+  SA_UL_MASTER:  # key management
+    SCID: 341
+    SPI: 6
+    VCID: 6
+    service: authenticated_encryption
+    encryption_key: "6E6E6E6E6E6E6E6E6E6E6E6E6E6E6E6E6E6E6E6E6E6E6E6E6E6E6E6E6E6E6E6E"
+    authentication_key: "6A6A6A6A6A6A6A6A6A6A6A6A6A6A6A6A6A6A6A6A6A6A6A6A6A6A6A6A6A6A6A6A"
+
+  SA_UL_CRITICAL:  # irreversible commands
+    SCID: 341
+    SPI: 7
+    VCID: 7
+    service: authenticated_encryption
+    encryption_key: "7E7E7E7E7E7E7E7E7E7E7E7E7E7E7E7E7E7E7E7E7E7E7E7E7E7E7E7E7E7E7E7E"
+    authentication_key: "7A7A7A7A7A7A7A7A7A7A7A7A7A7A7A7A7A7A7A7A7A7A7A7A7A7A7A7A7A7A7A7A"

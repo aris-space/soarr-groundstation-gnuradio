@@ -76,14 +76,25 @@ class qa_key_database(gr_unittest.TestCase):
         self.assertEqual([self._sdls_counter(m) for m in outputs], [500, 500])
 
     def test_003_yaml_database(self):
-        outputs = self._run(key_database(role="tx", db_type=1, yaml_path=str(EXAMPLE_DB)), self._request(spi=2), 1)
+        outputs = self._run(key_database(role="tx", db_type=1, yaml_path=str(EXAMPLE_DB)), self._request(spi=5), 1)
         self.assertEqual(self._sdls_counter(outputs[0]), 120)  # the example entry's starting counter
         crypt_key = pmt.symbol_to_string(pmt.dict_ref(pmt.car(outputs[0]), pmt.intern("crypt_key"), pmt.PMT_NIL))
-        self.assertEqual(crypt_key, "11223344556677889900AABBCCDDEEFF11223344556677889900AABBCCDDEEFF")
+        self.assertEqual(crypt_key, "5E" * 32)
+
+    # The beacon's entry has no keys and no counter.
+    def test_005_service_of_the_entry(self):
+        for kwargs, spi, service, counted in ((dict(service="authentication"), 1, "authentication", True),
+                                              (dict(service="none"), 1, "none", False),
+                                              (dict(db_type=1, yaml_path=str(EXAMPLE_DB)), 1, "none", False),
+                                              (dict(db_type=1, yaml_path=str(EXAMPLE_DB)), 2, "authentication", True)):
+            (out,) = self._run(key_database(role="tx", **kwargs), self._request(spi=spi), 1)
+            found = pmt.dict_ref(pmt.car(out), pmt.intern("sdls_service"), pmt.PMT_NIL)
+            self.assertEqual(pmt.symbol_to_string(found), service)
+            self.assertEqual(pmt.dict_has_key(_nested(pmt.car(out), ["sdls", "security_header"]), pmt.intern("sdls_counter")), counted)
 
     # Only the dummy and YAML databases exist; the remote one isn't built.
     def test_004_invalid_settings_raise(self):
-        for kwargs in ({"db_type": 2}, {"db_type": -1}, {"role": "both"}):
+        for kwargs in ({"db_type": 2}, {"db_type": -1}, {"role": "both"}, {"service": "encryption"}):
             with self.assertRaises(ValueError, msg=str(kwargs)):
                 key_database(**kwargs)
 

@@ -19,21 +19,21 @@ RX counterpart: [sdls_authentication_verify](sdls_authentication_verify.md).
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `in` | input | PDU: `(metadata_dict . u8vector)`, a transfer frame with its security header, without FECF; metadata with `auth_key` (symbol of hex digits or u8vector, 32 bytes). | `pmt.cons({auth_key: "FFEE…"}, u8vector(frame))` |
-| `out` | output | The frame with the MAC appended; `auth_key` is removed from the metadata. | `pmt.cons({}, u8vector(frame ‖ MAC))` |
+| `in` | input | PDU: `(metadata_dict . u8vector)`, a transfer frame with its security header, without FECF; metadata with `sdls_service` (symbol) and, unless it is `none`, `auth_key` (symbol of hex digits or u8vector, 32 bytes). | `pmt.cons({sdls_service: authentication, auth_key: "FFEE…"}, u8vector(frame))` |
+| `out` | output | The frame with the MAC appended; `auth_key` is removed from the metadata. | `pmt.cons({sdls_service: authentication}, u8vector(frame ‖ MAC))` |
 
 ## Parameters
 
 | Name | Type | Default | Notes |
 |---|---|---|---|
-| `authentication_state` | bool | `True` | `False` passes frames through unchanged; only `auth_key` is removed. |
 | `frame_type` | str | `"tc"` | `"tc"` or `"tm"`: where the frame's own headers end (see [sdls_apply.md](sdls_apply.md)). Anything else raises `ValueError`. |
 
 ## Behavior / edge cases / current error handling
 
 A TC frame's length field is raised by 16 before the MAC is computed, so
 the MAC covers the final value. It covers the encrypted data, since the
-receiver verifies before it decrypts.
+receiver verifies before it decrypts. A frame with the service `none`
+passes through without a MAC.
 
 **Error handling** ([ADR-0003](../adr/0003-message-handler-error-policy.md)):
 the handler's whole body is wrapped in catch-log-drop. Everything that

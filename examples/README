@@ -63,22 +63,22 @@ PLOP-1 bursts follow each other without a pause, which hides it.
 tc_loopback_sim.grc works on bytes instead of samples and uses Burst
 Builder with PDU to Tagged Stream for its PLOP-1 bursts.
 
-All flowgraphs use the Key Database's dummy entry with the same public
-test keys as db_client_example.yaml. tc_loopback_sim.grc and
-tc_loopback_plop_sim.grc run full SDLS (encryption and authentication);
-the PlutoSDR flowgraphs use the SOARR lab setting, authentication only. To
-enable encryption there, set SDLS Mode to "Encryption and Authentication"
-in SDLS Apply, TC Frame Decoder and SDLS Process, and add an Encapsulation
-Parser after SDLS Process. SDLS Mode must be the same in all three.
+All flowgraphs use the Key Database's dummy entry with its public test
+keys, SPI 4 and virtual channel 4 (the TC session of the SOARR link).
+tc_loopback_sim.grc and tc_loopback_plop_sim.grc run full SDLS (encryption
+and authentication); the PlutoSDR flowgraphs use the SOARR lab setting,
+authentication only. This is the Dummy SDLS Service of the Key Database;
+change it on TX and RX alike.
 
 db_client_example.yaml
 ----------------------
 
 Example key/counter database for the Key Database's local-file mode.
 It answers each lookup (keyed by SCID and SPI) with the matching entry's
-VCID, encryption key, authentication key, and SDLS counter. A Key Database
-with role TX puts that counter into each frame; one with role RX keeps the
-counter read from the frame.
+VCID, SDLS service, keys and SDLS counter. A Key Database with role TX puts
+that counter into each frame; one with role RX leaves it to the frame. The
+file has one entry for each of the seven security associations of the SOARR
+link; SPI and VCID are the same number.
 
 To use it in GNU Radio Companion, set the Key Database block's parameters
 to (the same in the separate Key Store block: type = 1, yaml_path):
@@ -89,6 +89,10 @@ to (the same in the separate Key Store block: type = 1, yaml_path):
 Each entry needs SCID and SPI; the other fields are:
 
     VCID                virtual channel the frame is sent on
+    service             what is done to the frames: none (only the SPI is
+                        sent), authentication, or authenticated_encryption
+                        (if left out). An entry with any other value is not
+                        loaded.
     encryption_key      AES-256 key for sdls_encryption, 64 hex characters
     authentication_key  AES-256 key for sdls_authentication, 64 hex characters
     sdls_counter        starting SDLS counter (the IV sent in the SDLS header)
@@ -104,7 +108,7 @@ nested by SCID, then SPI:
 
     entries:
       "341":
-        "1": { VCID: 18, encryption_key: ..., authentication_key: ... }
+        "4": { VCID: 4, encryption_key: ..., authentication_key: ... }
 
 If the file is missing, cannot be parsed, or contains no valid entry,
 db_client logs an error and falls back to its built-in dummy entry.

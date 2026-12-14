@@ -4,7 +4,8 @@
 
 Inserts the SDLS Security Header, SPI (2 bytes) and SDLS counter (4 bytes),
 between a transfer frame's headers and its data field, the second step of
-[sdls_apply](sdls_apply.md). GRC label **SDLS Header Adder**.
+[sdls_apply](sdls_apply.md). With the service `none` it is the SPI alone.
+GRC label **SDLS Header Adder**.
 
 ## Pipeline position
 
@@ -17,8 +18,8 @@ sdls_header.out → sdls_authentication.in
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `in` | input | PDU: `(metadata_dict . u8vector)`, a transfer frame without FECF; metadata with `spi` (0–65535) and `sdls_counter` (0 to 2³²−1), integers at the top level or under `sdls.security_header`, where `inject_db` puts them. | `pmt.cons({spi: 1, sdls_counter: 7}, u8vector(header ‖ data))` |
-| `out` | output | The frame with its security header; the metadata is unchanged. | `pmt.cons({spi: 1, sdls_counter: 7}, u8vector(header ‖ 00 01 00 00 00 07 ‖ data))` |
+| `in` | input | PDU: `(metadata_dict . u8vector)`, a transfer frame without FECF; metadata with `sdls_service` (symbol), `spi` (0–65535) and, unless the service is `none`, `sdls_counter` (0 to 2³²−1), integers at the top level or under `sdls.security_header`, where `inject_db` puts them. | `pmt.cons({sdls_service: authentication, spi: 1, sdls_counter: 7}, u8vector(header ‖ data))` |
+| `out` | output | The frame with its security header; the metadata is unchanged. | `pmt.cons({sdls_service: authentication, spi: 1, sdls_counter: 7}, u8vector(header ‖ 00 01 00 00 00 07 ‖ data))` |
 
 ## Parameters
 
@@ -28,7 +29,7 @@ sdls_header.out → sdls_authentication.in
 
 ## Behavior / edge cases / current error handling
 
-A TC frame's length field is raised by the 6 bytes; a frame that would
+A TC frame's length field is raised by the 6 (or 2) bytes; a frame that would
 exceed 1024 bytes is dropped. Both fields are big-endian.
 
 The counter sits in the Initialization Vector field. With authentication
@@ -56,6 +57,7 @@ None currently.
 
 `python/soarr/common/qa_sdls_blocks.py` covers the six single SDLS blocks
 together, for TC and TM frames, against frames it builds by hand:
-this block's output (`test_001`), fields read from the nested metadata
+this block's output (`test_001`; the SPI alone in
+`qa_sdls_apply_process.py`), fields read from the nested metadata
 (`test_004`), a TC frame too long with SDLS (`test_005`), and malformed
 input (`test_011`, `test_013`–`test_015`).

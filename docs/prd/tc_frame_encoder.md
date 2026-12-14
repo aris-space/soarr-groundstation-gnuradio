@@ -27,7 +27,7 @@ and custom chains.
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `in` | input | PDU: `(metadata_dict . data_field_u8vector)`, as `tc_primary_header` takes it: `scid`/`vcid` optional, top level or nested (see [tc_primary_header.md](tc_primary_header.md)); with SDLS also the keys, `spi` and `sdls_counter` from the Key Database (see [sdls_apply.md](sdls_apply.md)). | `pmt.cons({telecommand: {tc_header: {scid: 341, …}}}, u8vector(data_field))` |
+| `in` | input | PDU: `(metadata_dict . data_field_u8vector)`, as `tc_primary_header` takes it: `scid`/`vcid` optional, top level or nested (see [tc_primary_header.md](tc_primary_header.md)); with SDLS also the service, keys, `spi` and `sdls_counter` from the Key Database (see [sdls_apply.md](sdls_apply.md)). | `pmt.cons({telecommand: {tc_header: {scid: 341, …}}}, u8vector(data_field))` |
 | `out` | output | PDU: `(metadata_dict . cltu_u8vector)` — start sequence, BCH codewords, tail sequence (see [cltu_framer.md](cltu_framer.md)). | `pmt.cons({…}, u8vector(EB90 ‖ codewords ‖ C5C5C5C5C5C5C579))` |
 
 ## Parameters
@@ -36,7 +36,7 @@ and custom chains.
 |---|---|---|---|
 | `scid` | int | `0` | Spacecraft ID (10 bits), used when the metadata carries none; validated by `tc_primary_header` (`ValueError`). |
 | `vcid` | int | `0` | Virtual Channel ID (6 bits), same rule. |
-| `sdls_mode` | int | `3` | `0` = no SDLS, `1` = encryption only, `2` = authentication only, `3` = both, as `sdls_process` on RX; anything else raises `ValueError`. |
+| `sdls` | bool | `True` | Secure the frames, as the service of their SPI says (see [sdls_apply.md](sdls_apply.md)). `False` leaves SDLS out altogether, the SPI included. |
 | `nonce` | bytes | 8 zero bytes | The encryption's nonce (see [sdls_encryption.md](sdls_encryption.md)). |
 
 Built in, as CCSDS fixes them: the FECF (`fecf.FECF_CRC`: CRC-16/CCITT, poly

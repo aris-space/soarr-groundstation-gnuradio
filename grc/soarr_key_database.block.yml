@@ -4,7 +4,7 @@ category: '[Soarr]/Common/Key Database'
 
 templates:
   imports: from gnuradio import soarr
-  make: soarr.key_database(${role}, ${db_type}, ${yaml_path}, ${auto_reset_counters}, ${scid}, ${spi}, ${vcid})
+  make: soarr.key_database(${role}, ${db_type}, ${yaml_path}, ${auto_reset_counters}, ${scid}, ${spi}, ${vcid}, ${service})
 
 parameters:
 - id: role
@@ -46,6 +46,13 @@ parameters:
   dtype: int
   default: 0x12
   hide: ${ 'none' if db_type == '0' else 'all' }
+- id: service
+  label: Dummy SDLS Service
+  dtype: enum
+  options: ['"authenticated_encryption"', '"authentication"', '"none"']
+  option_labels: [Encryption and Authentication, Authentication only, SPI only (beacon)]
+  default: '"authenticated_encryption"'
+  hide: ${ 'none' if db_type == '0' else 'all' }
 
 inputs:
 - label: in
@@ -58,13 +65,14 @@ outputs:
   optional: 0
 
 documentation: |-
-  Key Injector and Key Store in one block: each PDU gets the keys, SPI material and counters of its SCID + SPI entry, with the database query loop inside.
+  Key Injector and Key Store in one block: each PDU gets the SDLS service, keys and counter of its SCID + SPI entry, with the database query loop inside.
 
-  Role TX: the database assigns the SDLS counter. Role RX: the received frame's counter is kept, and lookups don't use up the database's counter.
+  Role TX: the database assigns the SDLS counter. Role RX: lookups don't use up the database's counter; the frame brings its own.
+  SDLS Service: what is done to the frames of an SPI - encryption and authentication, authentication only, or nothing but the SPI (a public beacon). It is set per entry, so one receiver handles all of them.
   Database: the dummy entry uses the built-in test keys (for loopback tests); real keys come from a YAML file (see examples/db_client_example.yaml).
 
   Ports:
-  - in: on TX the payload (e.g. from Data Creator), on RX the parsed frame (from TC Frame Parser), with the SCID and SPI in the metadata.
-  - out: the same PDU with crypt_key, auth_key and the counters merged in, for Encapsulation Header Adder and then SDLS Apply (TX), or for SDLS Process (RX).
+  - in: on TX the payload (e.g. from Data Creator), on RX the frame (from TC Frame Decoder or SDLS Header Parser), with the SCID and SPI in the metadata.
+  - out: the same PDU with sdls_service, crypt_key, auth_key and (TX) sdls_counter merged in, for TC Frame Encoder or SDLS Apply (TX), or for SDLS Process (RX).
 
 file_format: 1

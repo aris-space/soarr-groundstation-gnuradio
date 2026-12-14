@@ -10,7 +10,7 @@ from gnuradio import gr
 import pmt
 
 from ..common.fecf import FECF_BYTES, fecf_crc
-from ..common.sdls_apply import added_bytes, check_mode
+from ..common.sdls_frame import added_bytes, check_service
 from .tm_packets import is_idle, packet_header_length, packet_length
 
 SCID_MAX = 0x3FF  # 10 bits
@@ -44,14 +44,14 @@ class tm_frame_encoder(gr.basic_block):
     the Burst Builder sends the CADUs of one PDU as one burst.
 
     SDLS is applied to the finished frames (355.0-B-2), so it follows this
-    block, and the FECF follows SDLS: with sdls_mode the frames come out
+    block, and the FECF follows SDLS: with sdls_service the frames come out
     shorter than frame_length by what SDLS Apply and digital.crc_append add.
     """
 
     def __init__(self, scid: int = 0x0, vcid: int = 0x0, frame_length: int = 223,
                  secondary_header: bool = False, secondary_header_data: str = "00",
                  ocf: bool = False, ocf_value: int = 0x0, fecf: bool = False,
-                 sdls_mode: int = 0):
+                 sdls_service: str = ""):
         """
         Args:
             scid (int): Spacecraft ID (10 bits), used when the metadata
@@ -68,16 +68,18 @@ class tm_frame_encoder(gr.basic_block):
             ocf_value (int): its 4 bytes, used when the metadata carries
                 none; only with ocf.
             fecf (bool): add a Frame Error Control Field (CRC-16); with
-                sdls_mode only leave room for it.
-            sdls_mode (int): 0 = no SDLS; 1, 2 or 3 = leave room for what
-                SDLS Apply adds in this mode.
+                sdls_service only leave room for it.
+            sdls_service (str): "" = no SDLS; "none" (SPI only),
+                "authentication" or "authenticated_encryption" = leave room
+                for what SDLS Apply adds. Must be the service of the SPI the
+                frames are sent with, see the Key Database.
 
         Raises:
             ValueError: scid, vcid or ocf_value doesn't fit its field, the
                 secondary header data isn't 1-63 bytes of hexadecimal,
-                frame_length leaves no data byte or exceeds 2048, sdls_mode
-                is outside 0-3, or both ocf and sdls_mode are set (the OCF
-                would have to follow the MAC).
+                frame_length leaves no data byte or exceeds 2048, sdls_service
+                is another value, or both ocf and sdls_service are set (the
+                OCF would have to follow the MAC).
         """
         gr.basic_block.__init__(self, name="TM Frame Encoder", in_sig=None, out_sig=None)
 
@@ -89,11 +91,11 @@ class tm_frame_encoder(gr.basic_block):
         self.vcid = int(vcid)
         self.secondary_header = bool(secondary_header)
         self.ocf = bool(ocf)
-        self.sdls_mode = int(sdls_mode)
-        if self.sdls_mode and self.ocf:
+        self.sdls_service = sdls_service
+        if sdls_service and self.ocf:
             raise ValueError("An OCF can't be used together with SDLS.")
-        added_later = (added_bytes(check_mode(self.sdls_mode)) + (FECF_BYTES if fecf else 0)) if self.sdls_mode else 0
-        self.fecf = bool(fecf) and not self.sdls_mode
+        added_later = added_bytes(check_service(sdls_service)) + (FECF_BYTES if fecf else 0) if sdls_service else 0
+        self.fecf = bool(fecf) and not sdls_service
 
         self._secondary_header_data = b""
         if self.secondary_header:
@@ -180,7 +182,7 @@ class tm_frame_encoder(gr.basic_block):
 
         Publishes:
             "out" (pmt_pair): one PDU per frame, frame_length bytes (less
-                what is added later, with sdls_mode), in order, each with the input metadata plus `burst_more`:
+                what is added later, with sdls_service), in order, each with the input metadata plus `burst_more`:
                 True on every frame but the last, False on the last.
 
         Drops when:

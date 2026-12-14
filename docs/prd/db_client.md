@@ -2,8 +2,8 @@
 
 ## Purpose
 
-Looks up key/security material and the per-frame SDLS counter by SCID/SPI and
-returns them via a `db_call`/`db_callback` request/response pair, in one
+Looks up the SDLS service, the keys and the per-frame SDLS counter by SCID/SPI
+and returns them via a `db_call`/`db_callback` request/response pair, in one
 of three modes: an in-memory dummy entry (`type=0`), a local YAML file
 (`type=1`), or a remote database (`type=2`, unimplemented stub that
 falls back to the dummy entry). Ground-tooling sitting on `inject_db`'s
@@ -28,7 +28,7 @@ Confirmed via `python/soarr/tests/qa_tx_chain.py`'s `msg_connect` wiring
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
 | `db_call` | input | PDU: `(metadata_dict . payload_u8vector_or_PMT_NIL)`. Metadata must include `scid`/`spi` (int), each checked at the top level first, falling back to `telecommand.tc_header.scid`/`sdls.security_header.spi` (see Behavior). Optional `db_role` (symbol): `"rx"` marks an RX lookup, which doesn't count (see Behavior); `inject_db` always sets it. | `pmt.cons({scid: 0x155, spi: 1}, u8vector(payload))` |
-| `db_callback` | output | PDU: `(metadata_dict . payload_or_PMT_NIL)`. Metadata carries the looked-up `scid`/`spi` (echoed from the query), plus `vcid`/`crypt_key`/`auth_key`/`sdls_counter` (looked up), plus the query's `db_request_id` if it has one — `inject_db` uses it to pair the response with its request. Payload is the query's own payload if `forward_body=True` and it's a u8vector; otherwise `PMT_NIL`. | `pmt.cons({vcid: 0x12, crypt_key: "...", ...}, u8vector(payload))` |
+| `db_callback` | output | PDU: `(metadata_dict . payload_or_PMT_NIL)`. Metadata carries the looked-up `scid`/`spi` (echoed from the query), plus `vcid`, `sdls_service` (symbol), `crypt_key`/`auth_key` (`PMT_NIL` if not used or inactive) and, for a TX lookup with a counter, `sdls_counter` (looked up), plus the query's `db_request_id` if it has one — `inject_db` uses it to pair the response with its request. Payload is the query's own payload if `forward_body=True` and it's a u8vector; otherwise `PMT_NIL`. | `pmt.cons({vcid: 0x12, sdls_service: authenticated_encryption, crypt_key: "...", ...}, u8vector(payload))` |
 
 ## Parameters
 
@@ -41,8 +41,19 @@ Confirmed via `python/soarr/tests/qa_tx_chain.py`'s `msg_connect` wiring
 | `auto_reset_counters` | bool | `False` | `type=0` only: if `True`, `sdls_counter` resets to `0` after its max value is served instead of the entry being refused — reusing AES-CTR counters, for long test runs. Only allowed with the built-in test keys (`TEST_CRYPT_KEY`/`TEST_AUTH_KEY`, the `crypt_key`/`auth_key` defaults); with any other key the constructor raises `ValueError`. |
 | `scid`, `spi`, `vcid`, `crypt_key`, `auth_key`, `sdls_counter` | — | see code | The dummy (`type=0`) entry's fields, each independently configurable. |
 | `key_state_enc`, `key_state_auth` | str | `"active"` | The dummy entry's key states: `"active"` or `"inactive"`, in any case (see Behavior); anything else raises `ValueError`. GRC offers them as a dropdown. |
+| `service` | str | `"authenticated_encryption"` | The dummy entry's SDLS service (see Behavior), in any case; anything else raises `ValueError`. GRC offers it as a dropdown. |
 
 ## Behavior / edge cases / current error handling
+
+**Service**: every entry says what SDLS does to the frames of its SPI
+(`service` in a YAML file): `authenticated_encryption`, `authentication`,
+or `none` for a public beacon that carries only the SPI
+([sdls_apply.md](sdls_apply.md) has the table). The SDLS blocks on both
+sides follow it. Only the keys the service uses are handed out, and an entry
+with `none` has no counter. Left out of a YAML file it is
+`authenticated_encryption`; any other value, an empty field included, makes
+the entry invalid, so it is not loaded (logged at `error`) rather than sent
+unprotected.
 
 **Key states**: every entry has a state for its encryption key (`enc`)
 and its authentication key (`auth`), `"active"` or `"inactive"`. Only an
@@ -98,7 +109,7 @@ pair, which breaks AES-CTR confidentiality. Other entries are unaffected.
 The entry stays refused until the block is restarted with a new key.
 
 **RX lookups don't count**: a query with `db_role` `"rx"` (from
-`inject_db(role="rx")`) is served without advancing the counter and
+`inject_db(role="rx")`) is served without a counter, doesn't advance it and
 is answered even for an exhausted entry. RX reads its counter from the
 received frame and needs only the keys from the database; counting its
 lookups would one day exhaust the RX database. Any
@@ -143,8 +154,8 @@ None — this block is pure key/counter lookup, not a CCSDS-defined layer.
 
 ## Test coverage
 
-- `python/soarr/common/qa_db_client.py` — 27 test methods (`test_instance`
-  and `test_001`–`test_028`, without 017 and 023): a dummy-mode lookup returning every expected
+- `python/soarr/common/qa_db_client.py` — 29 test methods (`test_instance`
+  and `test_001`–`test_030`, without 017 and 023): a dummy-mode lookup returning every expected
   field and incrementing the counter across two calls, a missing
   `scid`/`spi` and an unknown `scid`/`spi` each emitting nothing, YAML
   mode loading a flat-layout entry and using it (`test_004`), an
@@ -177,4 +188,7 @@ None — this block is pure key/counter lookup, not a CCSDS-defined layer.
   served (`test_027`), and YAML key states: left out meaning active, an
   inactive one not handed out, an unknown one keeping its entry from
   loading (`test_028`). The YAML lookup in `test_004` also checks its
-  inactive authentication key comes back as `PMT_NIL`.
+  inactive authentication key comes back as `PMT_NIL`. Every service with
+  its keys and counter (`test_029`), and YAML services: left out meaning
+  full protection, an unknown or empty one keeping its entry from loading
+  (`test_030`).

@@ -4,7 +4,7 @@ category: '[Soarr]/TC (Telecommand)'
 
 templates:
   imports: from gnuradio import soarr
-  make: soarr.tc_frame_encoder(${scid}, ${vcid}, ${sdls_mode}, bytes.fromhex('{:016x}'.format(${nonce_hex})))
+  make: soarr.tc_frame_encoder(${scid}, ${vcid}, ${sdls}, bytes.fromhex('{:016x}'.format(${nonce_hex})))
 
 parameters:
 - id: scid
@@ -15,17 +15,17 @@ parameters:
   label: VCID
   dtype: int
   default: 0
-- id: sdls_mode
-  label: SDLS Mode
+- id: sdls
+  label: SDLS
   dtype: enum
-  options: ['3', '1', '2', '0']
-  option_labels: [Encryption and Authentication, Encryption only, Authentication only, No SDLS]
-  default: '3'
+  options: ['True', 'False']
+  option_labels: [Used, Not used]
+  default: 'True'
 - id: nonce_hex
   label: Nonce
   dtype: int
   default: 0
-  hide: ${ 'none' if sdls_mode in ('1', '3') else 'all' }
+  hide: ${ 'none' if sdls == 'True' else 'all' }
 
 asserts:
 - ${ scid >= 0 and scid < 2**10 }
@@ -45,7 +45,7 @@ outputs:
 documentation: |-
   TC frame data field to CLTU (CCSDS 232.0-B / 355.0-B / 231.0-B) in one block: TC Primary Header Adder, SDLS Apply, FECF (CRC-16/CCITT), TC Scrambler, TC BCH Encoder, TC CLTU Framer.
 
-  SDLS Mode: what SDLS Apply does; it needs the keys, SPI and counter in the metadata (Key Database) and must match the receiver's SDLS Process, as must Nonce. SDLS is in this block because its MAC covers the primary header.
+  SDLS: secure the frames as the service of their SPI says; the service, keys, SPI and counter come in the metadata from Key Database. Nonce must match the receiver's. SDLS is in this block because its MAC covers the primary header.
 
   Everything CCSDS fixes is built in: the FECF CRC, the randomizer, the BCH (63,56) code, the CLTU start and tail sequences. Every frame is a Type-B frame with sequence number 0: there is no COP, so a lost frame is not sent again. SCID and VCID are used when the metadata carries none (the Key Database and Data Creator set them).
 

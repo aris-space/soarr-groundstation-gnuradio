@@ -4,8 +4,8 @@
 
 The key injector and key store as one hierarchical block: `inject_db`
 and `db_client`, with the `db_call`/`db_callback` query loop between them
-wired inside. Each PDU on `in` comes out on `out` with its entry's keys
-and counters merged into the metadata. GRC label **Key Database**,
+wired inside. Each PDU on `in` comes out on `out` with its entry's SDLS
+service, keys and counter merged into the metadata. GRC label **Key Database**,
 category `[Soarr]/Common/Key Database` (TM will use the same keys). See
 [ADR-0007](../adr/0007-grc-block-tree-and-labels.md) for the hierarchical
 block rule.
@@ -29,7 +29,7 @@ below doesn't cover (e.g. custom dummy keys, or a separately placed store).
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
 | `in` | input | PDU as `inject_db` takes it: metadata with `scid`/`spi`, top level or nested (see [inject_db.md](inject_db.md)). | `pmt.cons({telecommand: {tc_header: {scid: 341, …}}, sdls: {security_header: {spi: 1}}}, u8vector(payload))` |
-| `out` | output | The same PDU with the entry's `crypt_key`/`auth_key`, `vcid` and SDLS counter merged in (TX: the store's counter; RX: the frame's kept). | `pmt.cons({…, crypt_key: "0011…", auth_key: "FFEE…"}, u8vector(payload))` |
+| `out` | output | The same PDU with the entry's `sdls_service`, `crypt_key`/`auth_key` (`PMT_NIL` if the service doesn't use them) and `vcid` merged in, and on TX the store's SDLS counter, unless the service is `none`. | `pmt.cons({…, sdls_service: authenticated_encryption, crypt_key: "0011…", auth_key: "FFEE…"}, u8vector(payload))` |
 
 ## Parameters
 
@@ -40,6 +40,7 @@ below doesn't cover (e.g. custom dummy keys, or a separately placed store).
 | `yaml_path` | str | `""` | The YAML file for `db_type=1` (see `examples/db_client_example.yaml`). |
 | `auto_reset_counters` | bool | `False` | Dummy entry only: restart the SDLS counter after its maximum, for long test runs. `db_client` refuses it with anything but the test keys. |
 | `scid`, `spi`, `vcid` | int | `0x155`, `1`, `0x12` | The dummy entry's SCID, SPI and VCID. |
+| `service` | str | `"authenticated_encryption"` | The dummy entry's SDLS service: that, `"authentication"` or `"none"` (see [sdls_apply.md](sdls_apply.md)). Anything else raises `ValueError`. In a YAML file every entry has its own. |
 
 Everything else keeps `db_client`'s default: the test keys, the counter
 starting at `0`, active key states, `forward_body`, and the unused remote
@@ -66,10 +67,12 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/common/qa_key_database.py` — 4 test methods (`test_001`–`test_004`),
+- `python/soarr/common/qa_key_database.py` — 5 test methods (`test_001`–`test_005`),
   each feeding the block's own `in` port in a running flowgraph: TX
   merging the dummy entry's test key with the store's counter advancing
   `0, 1` across two messages, so the loop works inside (`test_001`), RX
   keeping the frame's counter (`test_002`), the YAML database serving the
-  example file's second entry with its starting counter (`test_003`),
-  and an unimplemented `db_type` or invalid role raising (`test_004`).
+  example file's `SA_UL_BACKUP` entry with its starting counter
+  (`test_003`), an unimplemented `db_type`, invalid role or service raising
+  (`test_004`), and each entry's service, with no counter for `none`
+  (`test_005`).

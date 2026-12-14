@@ -25,7 +25,7 @@ outputs:
   optional: 0
 
 documentation: |-
-  Reads a transfer frame's SCID, VCID and CCSDS 355.0-B-2 SDLS security header (SPI, 2 bytes, and IV, the 4-byte sdls_counter) into the metadata: scid, vcid and sdls.security_header (spi, security_param_index, sdls_counter, initialization_vector), where Key Database (RX) and SDLS Process look for them. The frame passes through unchanged, since its MAC covers these bytes.
+  Reads a transfer frame's SCID, VCID and Security Parameter Index (SPI, the first field of the CCSDS 355.0-B-2 SDLS security header) into the metadata: scid, vcid and sdls.security_header (spi, security_param_index), where Key Database (RX) looks up what this SPI's frames carry and which keys they need. The frame passes through unchanged.
 
   TC Frame Decoder contains this block. On TM:
   TX: TM Frame Encoder -> Key Database (TX) -> SDLS Apply -> CRC Append

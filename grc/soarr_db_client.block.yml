@@ -4,7 +4,7 @@ category: '[Soarr]/Common/Key Database'
 
 templates:
   imports: from gnuradio import soarr
-  make: soarr.db_client(${type}, ${ip}, ${port}, ${yaml_path}, ${forward_body}, ${auto_reset_counters}, ${scid}, ${spi}, ${vcid}, ${crypt_key}, ${auth_key}, ${sdls_counter}, ${key_state_enc}, ${key_state_auth})
+  make: soarr.db_client(${type}, ${ip}, ${port}, ${yaml_path}, ${forward_body}, ${auto_reset_counters}, ${scid}, ${spi}, ${vcid}, ${crypt_key}, ${auth_key}, ${sdls_counter}, ${key_state_enc}, ${key_state_auth}, ${service})
 
 parameters:
 - id: type
@@ -99,6 +99,14 @@ parameters:
   default: '"active"'
   hide: ${ 'part' if type == '0' else 'all' }
 
+- id: service
+  label: Dummy SDLS Service
+  dtype: enum
+  options: ['"authenticated_encryption"', '"authentication"', '"none"']
+  option_labels: [Encryption and Authentication, Authentication only, SPI only (beacon)]
+  default: '"authenticated_encryption"'
+  hide: ${ 'part' if type == '0' else 'all' }
+
 asserts:
 - ${ type == '0' or type == '1' or type == '2' }
 
@@ -123,6 +131,8 @@ documentation: |-
   Ports:
   - db_call: queries from inject_db.
   - db_callback: the answers, to inject_db.
+
+  SDLS Service: what is done to the frames of an entry's SPI (service in a YAML file): authenticated_encryption, authentication, or none (SPI only, no keys and no counter).
 
   Key states: only an active key is handed out. An inactive one is answered as empty, so the SDLS step that needs it (encryption or MAC) drops the frame. In a YAML file, key_state takes the same two values, active if left out.
 

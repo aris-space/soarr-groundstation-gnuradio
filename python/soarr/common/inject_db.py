@@ -12,6 +12,8 @@ from collections import OrderedDict
 from gnuradio import gr
 import pmt
 
+from .sdls_frame import SERVICE_KEY
+
 NULLABLE_TYPES = frozenset({"int_or_nil", "secret_or_nil"})
 
 # Metadata key carrying a query's id on db_call; the database echoes it on
@@ -229,9 +231,11 @@ class inject_db(gr.basic_block):
             primary (pmt_dict): metadata dict whose existing keys always win.
             secondary (pmt_dict): metadata dict to merge keys from - only
                 keys genuinely absent from primary (top level and, where
-                applicable, the nested path) are merged in, except the
-                SDLS counter with role "tx": it always replaces primary's
-                (a top-level copy in primary is removed).
+                applicable, the nested path) are merged in, except
+                `sdls_service`, and the SDLS counter with role "tx": they
+                always replace primary's (a top-level copy of the counter
+                in primary is removed). What a frame's SPI does is the
+                database's decision alone.
 
         Returns:
             pmt_dict: primary, with secondary's absent keys merged into
@@ -251,7 +255,7 @@ class inject_db(gr.basic_block):
             key = pmt.car(item)
             value = pmt.cdr(item)
             key_str = pmt.symbol_to_string(key) if pmt.is_symbol(key) else None
-            if key_str == COUNTER_KEY and self.role == "tx":
+            if key_str == SERVICE_KEY or (key_str == COUNTER_KEY and self.role == "tx"):
                 # Drop a top-level copy from the request, which downstream
                 # blocks would read before the nested value set below.
                 if pmt.dict_has_key(merged, key):
@@ -433,13 +437,16 @@ class inject_db(gr.basic_block):
                 a pending request exists to supply one instead - see
                 Publishes. Metadata must include everything send_db_call
                 requires, plus `auth_key`/`crypt_key` (symbol hex string
-                or PMT_NIL) and `vcid`/`sdls_counter` (int).
+                or PMT_NIL) and `vcid` (int). `sdls_counter` (int) may be
+                absent: on RX the frame brings its own, and the service
+                "none" has none.
 
         Publishes:
             "out" (pmt_pair): this PDU's metadata merged with the metadata
                 of the pending request it answers (the request's own keys
-                win, except the SDLS counter - see _merge_metadata), paired with that
-                request's original payload. The request is the one whose id
+                win, except the SDLS service and counter - see
+                _merge_metadata), paired with that request's original
+                payload. The request is the one whose id
                 matches this PDU's `db_request_id`, or the oldest pending
                 one if `db_request_id` is absent. If no request is pending,
                 publishes this PDU's own metadata and payload. The
@@ -498,7 +505,7 @@ class inject_db(gr.basic_block):
                     "auth_key": "secret_or_nil",
                     "crypt_key": "secret_or_nil",
                     "vcid": "int",
-                    "sdls_counter": "int",
+                    "sdls_counter": "int_or_nil",
                 },
             ):
                 return

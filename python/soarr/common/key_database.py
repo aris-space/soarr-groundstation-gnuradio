@@ -10,6 +10,7 @@ from gnuradio import gr
 
 from .db_client import db_client
 from .inject_db import ROLES, inject_db
+from .sdls_constants import SERVICE_AUTHENTICATED_ENCRYPTION
 
 DB_TYPE_DUMMY = 0
 DB_TYPE_YAML = 1
@@ -26,7 +27,8 @@ class key_database(gr.hier_block2):
     """
 
     def __init__(self, role: str = "tx", db_type: int = DB_TYPE_DUMMY, yaml_path: str = "",
-                 auto_reset_counters: bool = False, scid: int = 0x155, spi: int = 1, vcid: int = 0x12):
+                 auto_reset_counters: bool = False, scid: int = 0x155, spi: int = 1, vcid: int = 0x12,
+                 service: str = SERVICE_AUTHENTICATED_ENCRYPTION):
         """
         Args:
             role (str): "tx" - the store assigns the per-frame counters;
@@ -39,9 +41,13 @@ class key_database(gr.hier_block2):
                 SDLS counter after its maximum, for long test runs (see
                 db_client; refused with anything but the test keys).
             scid, spi, vcid (int): the dummy entry's SCID, SPI and VCID.
+            service (str): what the dummy entry's SPI does: "none" (SPI
+                only, e.g. a beacon), "authentication" or
+                "authenticated_encryption".
 
         Raises:
-            ValueError: role is not "tx"/"rx", or db_type is not 0 or 1.
+            ValueError: role is not "tx"/"rx", db_type is not 0 or 1, or
+                service is none of the three.
         """
         gr.hier_block2.__init__(self, "Key Database", gr.io_signature(0, 0, 0), gr.io_signature(0, 0, 0))
 
@@ -55,7 +61,7 @@ class key_database(gr.hier_block2):
 
         self.injector = inject_db(role=role)
         self.store = db_client(type=db_type, yaml_path=yaml_path, auto_reset_counters=auto_reset_counters,
-                               scid=scid, spi=spi, vcid=vcid)
+                               scid=scid, spi=spi, vcid=vcid, service=service)
 
         self.msg_connect((self, "in"), (self.injector, "in"))
         self.msg_connect((self.injector, "db_call"), (self.store, "db_call"))

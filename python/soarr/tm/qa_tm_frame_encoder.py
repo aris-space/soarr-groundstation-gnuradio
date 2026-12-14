@@ -302,15 +302,18 @@ class qa_tm_frame_encoder(gr_unittest.TestCase):
         self.assertEqual(_header(self._payload(frame))["mc_count"], 0)  # dropped PDUs used no counts
 
 
-    # Room for the security header (6), the MAC (16, not in mode 1) and the
-    # FECF (2): SDLS Apply and CRC Append add them after this block.
-    def test_015_sdls_mode_leaves_room(self):
-        for mode, fecf, added in ((1, False, 6), (2, False, 22), (3, False, 22), (3, True, 24)):
-            block = tm_frame_encoder(frame_length=223, fecf=fecf, sdls_mode=mode)
+    # Room for the SPI (2) and, unless the service is "none", the counter (4)
+    # and MAC (16), and for the FECF (2): SDLS Apply and CRC Append add them
+    # after this block.
+    def test_015_sdls_service_leaves_room(self):
+        for service, fecf, added in (("none", False, 2), ("none", True, 4), ("authentication", False, 22),
+                                     ("authenticated_encryption", True, 24)):
+            block = tm_frame_encoder(frame_length=223, fecf=fecf, sdls_service=service)
             frames = self._run(block, self._pdu(_packet(300)))
-            self.assertEqual([len(self._payload(frame)) for frame in frames], [223 - added] * 2, f"mode {mode}")
+            self.assertEqual([len(self._payload(frame)) for frame in frames], [223 - added] * 2, service)
 
-        for kwargs in ({"sdls_mode": 4}, {"sdls_mode": -1}, {"sdls_mode": 3, "ocf": True}, {"sdls_mode": 3, "frame_length": 28}):
+        for kwargs in ({"sdls_service": "encryption"}, {"sdls_service": "authentication", "ocf": True},
+                       {"sdls_service": "authentication", "frame_length": 28}):
             with self.assertRaises(ValueError, msg=str(kwargs)):
                 tm_frame_encoder(**kwargs)
 

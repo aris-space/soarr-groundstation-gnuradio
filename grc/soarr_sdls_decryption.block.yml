@@ -4,16 +4,9 @@ category: '[Soarr]/Common/SDLS'
 
 templates:
   imports: from gnuradio import soarr
-  make: soarr.sdls_decryption(${decryption_state}, bytes.fromhex('{:016x}'.format(${nonce_hex})), ${frame_type})
+  make: soarr.sdls_decryption(bytes.fromhex('{:016x}'.format(${nonce_hex})), ${frame_type})
 
 parameters:
-- id: decryption_state
-  label: Decryption State
-  dtype: enum
-  options: ['True', 'False']
-  option_labels: [Enabled, Disabled]
-  default: 'True'
-  
 - id: nonce_hex
   label: Nonce
   dtype: int
@@ -39,10 +32,10 @@ outputs:
   optional: 0
 
 documentation: |-
-  Decrypts a transfer frame's data field with AES-256-CTR and removes the security header (CCSDS 355.0-B-2 SDLS). Nonce must match SDLS Encryption's. Disabled, it only removes the security header.
+  Decrypts a transfer frame's data field with AES-256-CTR and removes the security header (CCSDS 355.0-B-2 SDLS). Nonce must match SDLS Encryption's. Only frames whose service (from Key Database) is authenticated_encryption are decrypted; the security header of every frame is removed.
 
   Ports:
-  - in: verified frame without MAC, with crypt_key and sdls_counter in the metadata, from SDLS MAC Verifier.
+  - in: verified frame without MAC, with sdls_service and crypt_key in the metadata, from SDLS MAC Verifier.
   - out: the frame as it was before SDLS, for TC Frame Parser or TM Frame Decoder. crypt_key is removed from the metadata.
 
 file_format: 1

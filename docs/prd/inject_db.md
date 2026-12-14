@@ -40,8 +40,8 @@ RX chain diagram only — not independently wired or tested in this repo.
 |---|---|---|---|
 | `in` | input | PDU: `(metadata_dict . payload_u8vector)`. Metadata must include `scid`/`spi` (int), each checked at the top level first, falling back to the nested `telecommand.tc_header`/`sdls.security_header` path (see Behavior). | `pmt.cons({scid: 0x155, ...}, u8vector(payload))` |
 | `db_call` | output | The PDU received on `in`, with `db_request_id` (uint64, unique per request) and `db_role` (symbol, this block's `role`) added to its metadata, forwarded to `db_client` as a query. `db_client` doesn't count an `"rx"` lookup. | `pmt.cons({scid: 0x155, ..., db_request_id: 7}, u8vector(payload))` |
-| `db_callback` | input | PDU: `(metadata_dict . payload_or_PMT_NIL)` — `db_client`'s query response, carrying the query's `db_request_id` back. The payload need not be a u8vector as long as a pending request supplies one instead (see Behavior) — e.g. `db_client(forward_body=False)`'s `PMT_NIL` payload. Metadata must include everything `in` requires, plus `auth_key`/`crypt_key` (symbol hex string or `PMT_NIL`) and `vcid`/`sdls_counter` (int). | `pmt.cons({auth_key: "...", ...}, u8vector(payload))` |
-| `out` | output | The `db_callback` PDU's metadata, merged with the metadata of the `in` PDU it answers (`in`'s keys win, except the SDLS counter in the TX role — see Behavior), paired with that *original* `in` PDU's payload (not `db_callback`'s). `db_request_id` is removed. | `pmt.cons({merged}, u8vector(original_payload))` |
+| `db_callback` | input | PDU: `(metadata_dict . payload_or_PMT_NIL)` — `db_client`'s query response, carrying the query's `db_request_id` back. The payload need not be a u8vector as long as a pending request supplies one instead (see Behavior) — e.g. `db_client(forward_body=False)`'s `PMT_NIL` payload. Metadata must include everything `in` requires, plus `auth_key`/`crypt_key` (symbol hex string or `PMT_NIL`) and `vcid` (int); `sdls_counter` (int) and `sdls_service` (symbol) if the database sends them. | `pmt.cons({auth_key: "...", ...}, u8vector(payload))` |
+| `out` | output | The `db_callback` PDU's metadata, merged with the metadata of the `in` PDU it answers (`in`'s keys win, except the SDLS service, and the SDLS counter in the TX role — see Behavior), paired with that *original* `in` PDU's payload (not `db_callback`'s). `db_request_id` is removed. | `pmt.cons({merged}, u8vector(original_payload))` |
 
 ## Parameters
 
@@ -95,14 +95,16 @@ key is genuinely absent everywhere** (checked via `_resolve_key`, which
 itself checks both the top level and the relevant nested path) — an
 existing top-level or nested value wins over the callback's.
 
-The exception is the SDLS counter (`COUNTER_KEY`, `sdls_counter`) in the
+There are two exceptions. The SDLS service (`sdls_service`) always comes
+from the database: whether a frame is secured is not up to the PDU. The
+other is the SDLS counter (`COUNTER_KEY`, `sdls_counter`) in the
 TX role: the database's value is always written
 to the nested path, and a top-level copy in the `in` metadata is
 removed, so a frame source's fixed placeholder (e.g. `data_creator`'s,
 default 0) never reaches the wire and no counter repeats. In the RX role
-the counter follows the normal rule: the value `sdls_header_parser` read from
-the received frame is kept, so the RX database's own counter (which
-doesn't know about lost frames) can't put SDLS authentication out of step.
+the counter follows the normal rule, and `db_client` sends none: the SDLS
+blocks read it from the received frame, so the RX database's own counter
+(which doesn't know about lost frames) can't put them out of step.
 `scid`/`vcid` are merged under `telecommand.tc_header`; `spi`/
 `sdls_counter` under `sdls.security_header`. This exact logic is the
 source of truth other blocks' PRDs (`sdls_encryption`, `sdls_authentication`,
@@ -110,8 +112,8 @@ source of truth other blocks' PRDs (`sdls_encryption`, `sdls_authentication`,
 own metadata keys arrive nested vs. top-level in the real pipeline.
 
 **Key validation** (`_check_keys`/`_check_key_type`): three supported
-types — `int` (or `uint64`), `int_or_nil` (unused by either handler
-currently), and
+types — `int` (or `uint64`), `int_or_nil` (used for `sdls_counter`,
+which an answer may lack), and
 `secret_or_nil` (`PMT_NIL` or a PMT symbol — used for `auth_key`/
 `crypt_key`, which may legitimately be absent or explicitly nil). For
 these nullable types, a key resolving to `PMT_NIL` is *not* treated
@@ -126,8 +128,9 @@ docstring notes this is a fixed, simplified query, not necessarily every
 field a real database lookup would need.
 
 **`send_msg_out`'s required keys**: everything `send_db_call` requires,
-plus `auth_key`, `crypt_key` (`secret_or_nil`), `vcid`,
-`sdls_counter` (int).
+plus `auth_key`, `crypt_key` (`secret_or_nil`), `vcid` (int) and
+`sdls_counter` (`int_or_nil`). The SDLS blocks check the service and, where
+the service needs them, the keys and the counter.
 
 **Error handling** (compliant with
 [coding-standards.md](../coding-standards.md),
@@ -152,8 +155,8 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/common/qa_inject_db.py` — 35 test methods (`test_instance`
-  and `test_001`–`test_035`, without 010): a valid `in` PDU (with nested `telecommand`/
+- `python/soarr/common/qa_inject_db.py` — 36 test methods (`test_instance`
+  and `test_001`–`test_036`, without 010): a valid `in` PDU (with nested `telecommand`/
   `sdls` metadata) emitting a `db_call`, a missing required key and a
   non-integer `scid` each emitting nothing, a `db_callback` with valid
   symbol-hex `auth_key`/`crypt_key` emitting `out`, a genuinely nil
@@ -195,4 +198,6 @@ None currently.
   paired with its request (`test_033`), and a failed publish leaving no
   pending request behind (`test_034`). A TM frame's metadata, without a
   TC header, looked up against a real `db_client` with
-  `role="rx"` and its own counter kept (`test_035`).
+  `role="rx"` and its own counter kept (`test_035`). The service taken
+  from the database over the request's, in both roles, and an answer
+  without a counter accepted (`test_036`).

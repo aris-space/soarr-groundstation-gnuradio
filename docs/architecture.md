@@ -158,7 +158,7 @@ counterpart to TX's `digital.crc_append`. It has two output ports, `fail`
 and `ok`; `tc_frame_decoder` wires only `ok`, so a frame that fails the FECF
 check is dropped there.
 
-`sdls_header_parser` reads SCID, VCID, SPI and counter into the metadata and
+`sdls_header_parser` reads SCID, VCID and SPI into the metadata and
 leaves the frame as it is, since its MAC covers them. A second
 `inject_db`/`db_client` pair then fetches the keys for that SPI. It runs
 with `role="rx"`: the counter read from the received frame is kept, not
@@ -181,7 +181,15 @@ computed over the encrypted data, so decrypting first would make it fail.
 `sdls_decryption` also removes the security header, so the frame parsers
 after it see the frame as it was before SDLS, and `encapsulation_parser`
 finds the packet in the clear. `python/soarr/tests/qa_sdls_rx_chain.py`
-covers the chain for encrypted and authenticated-only frames.
+covers the chain for every service.
+
+### SDLS service per SPI
+
+What SDLS does to a frame - nothing but the SPI, authentication, or
+authenticated encryption - is set per SPI in the Key Database, which puts
+it into the metadata with the keys. The SDLS blocks on both sides follow it
+and have no setting of their own, so one receiver handles beacon and session
+frames. [sdls_apply](prd/sdls_apply.md) has the table.
 
 ### TM with SDLS
 
@@ -193,7 +201,7 @@ RX: … Reed-Solomon → digital.crc_check → sdls_header_parser → key_databa
 ```
 
 A TM frame has a fixed length, so `tm_frame_encoder` leaves room for what
-SDLS and the CRC add (its `sdls_mode`). The Key Database follows it, so that
+SDLS and the CRC add (its `sdls_service`). The Key Database follows it, so that
 every frame of a split packet gets its own counter.
 `python/soarr/tests/qa_tm_sdls_chain.py` runs this chain.
 

@@ -19,18 +19,20 @@ RX counterpart: [sdls_decryption](sdls_decryption.md).
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `in` | input | PDU: `(metadata_dict . u8vector)`, a transfer frame without FECF; metadata with `crypt_key` (symbol of hex digits or u8vector, 32 bytes) and `sdls_counter` (long or uint64, 0 to 2³²−1), the counter at the top level or under `sdls.security_header`. | `pmt.cons({crypt_key: "0011…", sdls_counter: 7}, u8vector(header ‖ data))` |
-| `out` | output | The frame with its data encrypted; `crypt_key` is removed from the metadata. | `pmt.cons({sdls_counter: 7}, u8vector(header ‖ ciphertext))` |
+| `in` | input | PDU: `(metadata_dict . u8vector)`, a transfer frame without FECF; metadata with `sdls_service` (symbol) and, to encrypt, `crypt_key` (symbol of hex digits or u8vector, 32 bytes) and `sdls_counter` (long or uint64, 0 to 2³²−1), the counter at the top level or under `sdls.security_header`. | `pmt.cons({sdls_service: authenticated_encryption, crypt_key: "0011…", sdls_counter: 7}, u8vector(header ‖ data))` |
+| `out` | output | The frame with its data encrypted; `crypt_key` is removed from the metadata. | `pmt.cons({sdls_service: authenticated_encryption, sdls_counter: 7}, u8vector(header ‖ ciphertext))` |
 
 ## Parameters
 
 | Name | Type | Default | Notes |
 |---|---|---|---|
-| `encryption_state` | bool | `True` | `False` passes frames through unchanged; only `crypt_key` is removed. |
 | `nonce` | bytes | 8 zero bytes | The fixed start of the AES counter block. Never transmitted: the other end needs the same value. Wrong type or length raises `TypeError`/`ValueError`. GRC takes it as the integer `nonce_hex`. |
 | `frame_type` | str | `"tc"` | `"tc"` or `"tm"`: where the frame's own headers end (see [sdls_apply.md](sdls_apply.md)). Anything else raises `ValueError`. |
 
 ## Behavior / edge cases / current error handling
+
+Only a frame with the service `authenticated_encryption` is encrypted. The
+others pass through unchanged but for `crypt_key` in the metadata.
 
 **Counter block**: `nonce (8) ‖ sdls_counter (4) ‖ block counter (4)`,
 defined in `sdls_constants`. The block counter starts at 0 in every message

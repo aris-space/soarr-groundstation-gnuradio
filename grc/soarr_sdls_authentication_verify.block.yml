@@ -4,15 +4,9 @@ category: '[Soarr]/Common/SDLS'
 
 templates:
   imports: from gnuradio import soarr
-  make: soarr.sdls_authentication_verify(${authentication_state}, ${frame_type})
+  make: soarr.sdls_authentication_verify(${frame_type})
 
 parameters:
-- id: authentication_state
-  label: Authentication State
-  dtype: enum
-  options: ['True', 'False']
-  option_labels: [Enabled, Disabled]
-  default: 'True'
 - id: frame_type
   label: Frame Type
   dtype: enum
@@ -31,7 +25,7 @@ outputs:
   optional: 0
 
 documentation: |-
-  Verifies and removes the AES-CMAC appended by SDLS MAC Adder (CCSDS 355.0-B-2 SDLS). A frame with a wrong MAC is dropped: its data or one of its headers was changed, or the key is another one.
+  Verifies and removes the AES-CMAC appended by SDLS MAC Adder (CCSDS 355.0-B-2 SDLS). A frame with a wrong MAC is dropped: its data or one of its headers was changed, or the key is another one. A frame whose service (from Key Database) is none has no MAC and passes through unauthenticated.
 
   Ports:
   - in: received transfer frame without FECF, with auth_key in the metadata, from Key Database (RX).

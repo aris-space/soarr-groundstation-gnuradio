@@ -13,19 +13,22 @@
     TM  primary header (6) | secondary header (0-64) | security header
         | data | MAC | FECF
 
-The blocks take and return whole frames without the FECF, which is added
-after and removed before them. The MAC covers everything in front of it.
+The service of the frame's SPI decides what is there: "none" has only the
+SPI and no MAC, the others SPI, counter and MAC. The blocks take and return
+whole frames without the FECF, which is added after and removed before
+them. The MAC covers everything in front of it.
 """
 
 import pmt
 
-from .sdls_constants import SDLS_COUNTER_BYTES, SDLS_COUNTER_MAX, SPI_BYTES
+from .sdls_constants import SDLS_COUNTER_BYTES, SDLS_COUNTER_MAX, SERVICE_NONE, SERVICES, SPI_BYTES
 
 TC = "tc"
 TM = "tm"
 FRAME_TYPES = (TC, TM)
 
-SECURITY_HEADER_BYTES = SPI_BYTES + SDLS_COUNTER_BYTES
+SERVICE_KEY = "sdls_service"  # metadata key
+
 MAC_BYTES = 16
 KEY_BYTES = 32  # AES-256
 
@@ -48,6 +51,44 @@ def check_frame_type(frame_type: str) -> str:
     if frame_type not in FRAME_TYPES:
         raise ValueError(f"frame_type must be 'tc' or 'tm', got {frame_type!r}.")
     return frame_type
+
+
+def check_service(service: str) -> str:
+    """
+    Args:
+        service (str): an SDLS service.
+
+    Returns:
+        str: service.
+
+    Raises:
+        ValueError: service is none of sdls_constants.SERVICES.
+    """
+    if service not in SERVICES:
+        raise ValueError(f"the SDLS service must be one of {SERVICES}, got {service!r}")
+    return service
+
+
+def security_header_bytes(service: str) -> int:
+    """
+    Args:
+        service (str): the frame's SDLS service.
+
+    Returns:
+        int: the length of its security header.
+    """
+    return SPI_BYTES + (0 if service == SERVICE_NONE else SDLS_COUNTER_BYTES)
+
+
+def added_bytes(service: str) -> int:
+    """
+    Args:
+        service (str): the frame's SDLS service.
+
+    Returns:
+        int: how many bytes SDLS adds to the frame, security header and MAC.
+    """
+    return security_header_bytes(service) + (0 if service == SERVICE_NONE else MAC_BYTES)
 
 
 def header_bytes(frame: bytes, frame_type: str) -> int:
@@ -202,6 +243,41 @@ def read_field(meta, name: str, maximum: int) -> int:
     if not 0 <= number <= maximum:
         raise ValueError(f"{name} must be 0-{maximum}, got {number}")
     return number
+
+
+def read_service(meta) -> str:
+    """
+    Args:
+        meta (pmt_dict): PDU metadata.
+
+    Returns:
+        str: the frame's SDLS service, the symbol under "sdls_service" that
+            the Key Database put there.
+
+    Raises:
+        ValueError: it is absent or none of sdls_constants.SERVICES.
+    """
+    value = pmt.dict_ref(meta, pmt.intern(SERVICE_KEY), pmt.PMT_NIL)
+    if not pmt.is_symbol(value):
+        raise ValueError(f"{SERVICE_KEY} is missing: no Key Database before this block?")
+    return check_service(pmt.symbol_to_string(value))
+
+
+def set_counter(meta, counter: int):
+    """
+    Args:
+        meta (pmt_dict): PDU metadata.
+        counter (int): a received frame's SDLS counter.
+
+    Returns:
+        pmt_dict: meta with the counter (uint64) under
+            sdls.security_header.sdls_counter; other keys are kept.
+    """
+    sdls_key, header_key = pmt.intern("sdls"), pmt.intern("security_header")
+    sdls = pmt.dict_ref(meta, sdls_key, pmt.make_dict())
+    header = pmt.dict_ref(sdls, header_key, pmt.make_dict())
+    header = pmt.dict_add(header, pmt.intern("sdls_counter"), pmt.from_uint64(counter))
+    return pmt.dict_add(meta, sdls_key, pmt.dict_add(sdls, header_key, header))
 
 
 def read_counter(meta) -> int:

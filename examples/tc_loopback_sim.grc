@@ -52,7 +52,7 @@ blocks:
   id: variable
   parameters:
     comment: ''
-    value: '1'
+    value: '4'
   states:
     bus_sink: false
     bus_source: false
@@ -164,7 +164,7 @@ blocks:
     scid: SCID
     sdls_counter: '0'
     spi: SPI
-    vcid: '0'
+    vcid: '4'
   states:
     bus_sink: false
     bus_source: false
@@ -273,15 +273,16 @@ blocks:
   parameters:
     affinity: ''
     alias: ''
-    comment: ''
     auto_reset_counters: 'False'
+    comment: ''
     db_type: '0'
     maxoutbuf: '0'
     minoutbuf: '0'
     role: '"tx"'
     scid: SCID
+    service: '"authenticated_encryption"'
     spi: SPI
-    vcid: '18'
+    vcid: '4'
     yaml_path: ''
   states:
     bus_sink: false
@@ -302,7 +303,7 @@ blocks:
     minoutbuf: '0'
     nonce_hex: '0000000000000000'
     scid: '0'
-    sdls_mode: '3'
+    sdls: 'True'
     vcid: '0'
   states:
     bus_sink: false
@@ -341,15 +342,16 @@ blocks:
   parameters:
     affinity: ''
     alias: ''
-    comment: ''
     auto_reset_counters: 'False'
+    comment: ''
     db_type: '0'
     maxoutbuf: '0'
     minoutbuf: '0'
     role: '"rx"'
     scid: SCID
+    service: '"authenticated_encryption"'
     spi: SPI
-    vcid: '18'
+    vcid: '4'
     yaml_path: ''
   states:
     bus_sink: false
@@ -369,7 +371,6 @@ blocks:
     frame_type: '"tc"'
     maxoutbuf: '0'
     minoutbuf: '0'
-    mode: '3'
     nonce_hex: '0000000000000000'
   states:
     bus_sink: false

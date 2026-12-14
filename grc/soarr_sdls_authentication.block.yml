@@ -4,15 +4,9 @@ category: '[Soarr]/Common/SDLS'
 
 templates:
   imports: from gnuradio import soarr
-  make: soarr.sdls_authentication(${authentication_state}, ${frame_type})
+  make: soarr.sdls_authentication(${frame_type})
 
 parameters:
-- id: authentication_state
-  label: Authentication State
-  dtype: enum
-  options: ['True', 'False']
-  option_labels: [Enabled, Disabled]
-  default: 'True'
 - id: frame_type
   label: Frame Type
   dtype: enum
@@ -31,7 +25,7 @@ outputs:
   optional: 0
 
 documentation: |-
-  Appends a 16-byte AES-CMAC (CCSDS 355.0-B-2 SDLS) to a transfer frame. It covers the whole frame: primary header, TM secondary header, security header and (encrypted) data, but not the master channel frame count of a TM frame. Raises a TC frame's length field.
+  Appends a 16-byte AES-CMAC (CCSDS 355.0-B-2 SDLS) to a transfer frame. It covers the whole frame: primary header, TM secondary header, security header and (encrypted) data, but not the master channel frame count of a TM frame. Raises a TC frame's length field. Frames whose service (from Key Database) is none pass through without a MAC.
 
   Ports:
   - in: transfer frame without FECF, security header included, with auth_key in the metadata, from SDLS Header Adder.

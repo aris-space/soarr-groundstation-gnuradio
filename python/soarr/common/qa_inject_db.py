@@ -751,6 +751,27 @@ entries:
         out_meta = pmt.car(out)
         self.assertEqual(pmt.to_long(self._get_nested_value(out_meta, ["sdls", "security_header", "sdls_counter"])), 8)
 
+    # What a frame's SPI does is decided by the database alone. With the
+    # service "none" the answer has no counter, which is fine.
+    def test_036_service_comes_from_the_database(self):
+        for role in ("tx", "rx"):
+            block = inject_db(role=role)
+            original_pub, published = self._capture_pub(block)
+            try:
+                meta = self._mk_meta({"scid": 0x155, "spi": 1, "sdls_service": pmt.intern("none")})
+                block.send_db_call(pmt.cons(meta, pmt.init_u8vector(1, [1])))
+                (call,) = self._db_calls(published)
+                answer = self._mk_meta({"vcid": 0x12, "sdls_service": pmt.intern("authentication"),
+                                        "crypt_key": pmt.PMT_NIL, "auth_key": pmt.intern(self.AUTH_KEY)})
+                answer = pmt.dict_add(answer, pmt.intern("db_request_id"), self._request_id(call))
+                block.send_msg_out(pmt.cons(answer, pmt.PMT_NIL))
+            finally:
+                self._restore_pub(block, original_pub)
+
+            (out,) = [m for p, m in published if pmt.eqv(p, pmt.intern("out"))]
+            service = pmt.dict_ref(pmt.car(out), pmt.intern("sdls_service"), pmt.PMT_NIL)
+            self.assertEqual(pmt.symbol_to_string(service), "authentication")
+
     def test_030_invalid_role_raises(self):
         with self.assertRaises(ValueError):
             inject_db(role="both")

@@ -4,15 +4,9 @@ category: '[Soarr]/Common/SDLS'
 
 templates:
   imports: from gnuradio import soarr
-  make: soarr.sdls_process(${mode}, bytes.fromhex('{:016x}'.format(${nonce_hex})), ${frame_type})
+  make: soarr.sdls_process(bytes.fromhex('{:016x}'.format(${nonce_hex})), ${frame_type})
 
 parameters:
-- id: mode
-  label: SDLS Mode
-  dtype: enum
-  options: ['3', '1', '2']
-  option_labels: [Encryption and Authentication, Encryption only, Authentication only]
-  default: '3'
 - id: nonce_hex
   label: Nonce
   dtype: int
@@ -40,10 +34,10 @@ outputs:
 documentation: |-
   SDLS ProcessSecurity (CCSDS 355.0-B-2), the receiving end, in one block: SDLS MAC Verifier, then SDLS Decryption, which also removes the security header. A frame whose MAC fails is dropped.
 
-  SDLS Mode and Nonce must match the sender's.
+  What it does to a frame follows the service of its SPI, which Key Database (RX) puts into the metadata, so beacon and authenticated frames can arrive mixed. A frame with the service none is not authenticated: check sdls_service in the metadata before trusting it. Nonce must match the sender's.
 
   Ports:
-  - in: received transfer frame without FECF, with crypt_key, auth_key and sdls_counter in the metadata, from TC Frame Decoder or SDLS Header Parser via Key Database (RX).
+  - in: received transfer frame without FECF, with sdls_service, crypt_key and auth_key in the metadata, from TC Frame Decoder or SDLS Header Parser via Key Database (RX).
   - out: the frame as it was before SDLS, for TC Frame Parser or TM Frame Decoder. The keys are removed from the metadata.
 
 file_format: 1

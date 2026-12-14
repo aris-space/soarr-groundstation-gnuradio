@@ -25,7 +25,7 @@ outputs:
   optional: 0
 
 documentation: |-
-  Inserts the CCSDS 355.0-B-2 SDLS security header between a transfer frame's headers and its data field: SPI (2 bytes) + IV (the 4-byte sdls_counter). Raises a TC frame's length field.
+  Inserts the CCSDS 355.0-B-2 SDLS security header between a transfer frame's headers and its data field: SPI (2 bytes) + IV (the 4-byte sdls_counter), or the SPI alone if the frame's service (from Key Database) is none. Raises a TC frame's length field.
 
   Ports:
   - in: transfer frame without FECF, with spi and sdls_counter in the metadata, from SDLS Encryption.

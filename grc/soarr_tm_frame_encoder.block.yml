@@ -5,7 +5,7 @@ category: '[Soarr]/TM (Telemetry)/Frame'
 templates:
   imports: from gnuradio import soarr
   make: soarr.tm_frame_encoder(${scid}, ${vcid}, ${frame_length}, ${secondary_header}, ${secondary_header_data},
-    ${ocf}, ${ocf_value}, ${fecf}, ${sdls_mode})
+    ${ocf}, ${ocf_value}, ${fecf}, ${sdls_service})
 
 parameters:
 - id: scid
@@ -48,19 +48,19 @@ parameters:
   options: ['False', 'True']
   option_labels: [Disabled, Enabled]
   default: 'False'
-- id: sdls_mode
-  label: SDLS Mode
+- id: sdls_service
+  label: SDLS Service
   dtype: enum
-  options: ['3', '1', '2', '0']
-  option_labels: [Encryption and Authentication, Encryption only, Authentication only, No SDLS]
-  default: '0'
+  options: ['""', '"authenticated_encryption"', '"authentication"', '"none"']
+  option_labels: [No SDLS, Encryption and Authentication, Authentication only, SPI only (beacon)]
+  default: '""'
 
 asserts:
 - ${ scid >= 0 and scid < 2**10 }
 - ${ vcid >= 0 and vcid < 2**3 }
 - ${ frame_length <= 2048 }
 - ${ ocf == 'False' or (ocf_value >= 0 and ocf_value < 2**32) }
-- ${ ocf == 'False' or sdls_mode == '0' }
+- ${ ocf == 'False' or sdls_service == '""' }
 
 inputs:
 - label: in
@@ -82,7 +82,7 @@ documentation: |-
   Secondary Header Data: 1 to 63 bytes in hexadecimal, fixed length; the metadata key secondary_header (bytes of the same length) replaces it per PDU.
   OCF Value: 4 bytes, e.g. a CLCW; the metadata key ocf replaces it per PDU.
   FECF: CRC-16/CCITT over the whole frame, as on TC.
-  SDLS Mode: with SDLS, leaves room for the security header and MAC that SDLS Apply (same mode) adds to the frame after this block, and for the FECF, if enabled, that CRC Append adds after that. Connect: TM Frame Encoder -> Key Database (TX) -> SDLS Apply (Frame Type TM) -> CRC Append. Not possible together with an OCF.
+  SDLS Service: with SDLS, leaves room for the security header and MAC that SDLS Apply adds to the frame after this block, and for the FECF, if enabled, that CRC Append adds after that. It must be the service of the SPI the frames are sent with. Connect: TM Frame Encoder -> Key Database (TX) -> SDLS Apply (Frame Type TM) -> CRC Append. Not possible together with an OCF.
 
   Ports:
   - in: one packet per PDU, an encapsulation packet (e.g. from Encapsulation Header Adder) or a Space Packet, exactly as long as its length field; anything else is dropped, since the receiver finds the end of a packet only from that field.

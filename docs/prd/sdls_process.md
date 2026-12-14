@@ -21,14 +21,13 @@ TM: sdls_header_parser → key_database (role "rx") → sdls_process → tm_fram
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `in` | input | PDU: `(metadata_dict . u8vector)`, a received transfer frame without FECF; metadata with `crypt_key`/`auth_key` (the ones the mode uses) and `sdls_counter`. | `pmt.cons({crypt_key: "0011…", auth_key: "FFEE…", sdls: {security_header: {sdls_counter: 7, …}}}, u8vector(secured frame))` |
-| `out` | output | The frame as it was before SDLS Apply (a TC length field as transmitted). Both keys are removed from the metadata. | `pmt.cons({…}, u8vector(header ‖ data))` |
+| `in` | input | PDU: `(metadata_dict . u8vector)`, a received transfer frame without FECF; metadata from the Key Database: `sdls_service` and `crypt_key`/`auth_key` (the ones the service uses). | `pmt.cons({sdls_service: authenticated_encryption, crypt_key: "0011…", auth_key: "FFEE…"}, u8vector(secured frame))` |
+| `out` | output | The frame as it was before SDLS Apply (a TC length field as transmitted). Both keys are removed from the metadata; `sdls_service` stays, and the counter of a verified frame is added as `sdls.security_header.sdls_counter`. | `pmt.cons({sdls_service: authenticated_encryption, sdls: {security_header: {sdls_counter: 7, …}}}, u8vector(header ‖ data))` |
 
 ## Parameters
 
 | Name | Type | Default | Notes |
 |---|---|---|---|
-| `mode` | int | `3` | `1` = encryption only, `2` = authentication only, `3` = both, as on TX; anything else raises `ValueError`. |
 | `nonce` | bytes | 8 zero bytes | The fixed start of the AES counter block. Never transmitted: the other end needs the same value. Wrong type or length raises `TypeError`/`ValueError`. GRC takes it as the integer `nonce_hex`. |
 | `frame_type` | str | `"tc"` | `"tc"` or `"tm"`: where the frame's own headers end (see [sdls_apply.md](sdls_apply.md)). Anything else raises `ValueError`. |
 
@@ -38,18 +37,24 @@ Only wiring; every drop rule is the inner blocks' own. They are reachable
 as `verification` and `decryption`. A frame whose MAC fails never reaches
 decryption.
 
+The service comes with each frame's metadata, so one receiver handles
+beacon and session frames mixed. A frame with the service `none` is **not
+authenticated**: whoever uses the output must check `sdls_service` before
+trusting it.
+
 ## CCSDS reference
 
 CCSDS 355.0-B-2: 4.2.4 (receiving procedures).
 
 ## Known issues / TODOs
 
-- No replay protection yet, see
+- No replay protection, and no check that the SPI belongs to the frame's
+  virtual channel; see
   [sdls_authentication_verify.md](sdls_authentication_verify.md).
 
 ## Test coverage
 
-- `python/soarr/common/qa_sdls_apply_process.py` — every mode for TC and TM
+- `python/soarr/common/qa_sdls_apply_process.py` — every service for TC and TM
   frames in a running flowgraph (`test_002`), a wrong MAC dropped
   (`test_003`), invalid settings (`test_004`).
 - The chain tests listed in [sdls_apply.md](sdls_apply.md).

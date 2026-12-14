@@ -50,7 +50,7 @@ class qa_tc_frame_decoder(gr_unittest.TestCase):
         """The TC Frame Encoder's CLTU for a data field."""
         tb = gr.top_block()
         source = blocks.message_strobe(pmt.cons(pmt.make_dict(), pmt.init_u8vector(len(data), list(data))), 50)
-        encoder = tc_frame_encoder(scid=SCID, vcid=VCID, sdls_mode=0)
+        encoder = tc_frame_encoder(scid=SCID, vcid=VCID, sdls=False)
         sink = blocks.message_debug()
         tb.msg_connect((source, "strobe"), (encoder, "in"))
         tb.msg_connect((encoder, "out"), (sink, "store"))
@@ -96,17 +96,18 @@ class qa_tc_frame_decoder(gr_unittest.TestCase):
         self.assertEqual({self._payload(m) for m in outputs}, {_tc_header(len(good_data)) + good_data})
 
     # The closed loop from hierarchical blocks: TX path to CLTU, the CLTU as
-    # bits, and the RX path back to the original payload, in every mode.
+    # bits, and the RX path back to the original payload, with every service.
     def test_003_closed_loop_with_sdls(self):
         nonce = bytes(range(1, 9))
         payload = bytes(range(200))
-        for mode in (1, 2, 3):
-            with self.subTest(mode=mode):
+        for service in ("none", "authentication", "authenticated_encryption"):
+            with self.subTest(service=service):
                 meta = pmt.dict_add(pmt.make_dict(), pmt.intern("scid"), pmt.from_long(SCID))
                 meta = pmt.dict_add(meta, pmt.intern("spi"), pmt.from_long(1))
                 tx = gr.top_block()
                 source = blocks.message_strobe(pmt.cons(meta, pmt.init_u8vector(len(payload), list(payload))), 50)
-                tx_keys, encap, encoder = key_database(role="tx"), encapsulation_header(), tc_frame_encoder(sdls_mode=mode, nonce=nonce)
+                tx_keys = key_database(role="tx", service=service)
+                encap, encoder = encapsulation_header(), tc_frame_encoder(nonce=nonce)
                 tx_keys.store._db[str(SCID)]["1"]["sdls_counter"] = 2**31 + 5  # more than a PMT long holds on Windows
                 cltus = blocks.message_debug()
                 tx.msg_connect((source, "strobe"), (tx_keys, "in"))
@@ -120,7 +121,7 @@ class qa_tc_frame_decoder(gr_unittest.TestCase):
                 cltu = self._payload(cltus.get_message(0))
 
                 rx = gr.top_block()
-                chain = [key_database(role="rx"), sdls_process(mode, nonce)]
+                chain = [key_database(role="rx", service=service), sdls_process(nonce)]
                 decoder, reader, parser, sink = tc_frame_decoder(), ccsds_reader(), encapsulation_parser(), blocks.message_debug()
                 rx.connect(_bit_stream(rx, [cltu]), decoder)
                 rx.msg_connect((decoder, "out"), (chain[0], "in"))

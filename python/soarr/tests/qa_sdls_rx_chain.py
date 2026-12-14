@@ -18,6 +18,7 @@ from gnuradio.soarr import (ccsds_reader, encapsulation_header, encapsulation_pa
 
 KEYS = {"crypt_key": "00112233445566778899AABBCCDDEEFF" * 2, "auth_key": "FFEEDDCCBBAA99887766554433221100" * 2}
 COUNTER = 2**31 + 42  # more than a PMT long holds on Windows
+SERVICES = ("none", "authentication", "authenticated_encryption")
 
 
 class qa_sdls_rx_chain(gr_unittest.TestCase):
@@ -32,45 +33,47 @@ class qa_sdls_rx_chain(gr_unittest.TestCase):
             (msg,) = out
         return msg
 
-    def _with_keys(self, msg):
+    def _with_keys(self, msg, service):
+        """What the Key Database adds for an SPI with this service."""
         meta = pmt.car(msg)
-        for key, value in KEYS.items():
+        for key, value in dict(KEYS, sdls_service=service).items():
             meta = pmt.dict_add(meta, pmt.intern(key), pmt.intern(value))
         return pmt.cons(meta, pmt.cdr(msg))
 
-    def _transmit(self, payload, encryption):
+    def _transmit(self, payload, service):
         """The secured frame as bytes, all that crosses the link."""
         meta = pmt.dict_add(pmt.make_dict(), pmt.intern("spi"), pmt.from_long(1))
         meta = pmt.dict_add(meta, pmt.intern("sdls_counter"), pmt.from_uint64(COUNTER))
-        msg = self._with_keys(pmt.cons(meta, pmt.init_u8vector(len(payload), list(payload))))
+        msg = self._with_keys(pmt.cons(meta, pmt.init_u8vector(len(payload), list(payload))), service)
         msg = self._run([(encapsulation_header(), "add_header"), (tc_primary_header(scid=0x155, vcid=4), "build_header"),
-                         (sdls_encryption(encryption), "add_encryption"), (sdls_header(), "add_header"),
+                         (sdls_encryption(), "add_encryption"), (sdls_header(), "add_header"),
                          (sdls_authentication(), "add_authentication")], msg)
         return bytes(pmt.u8vector_elements(pmt.cdr(msg)))
 
-    def _receive(self, frame, encryption):
+    def _receive(self, frame, service):
         msg = pmt.cons(pmt.make_dict(), pmt.init_u8vector(len(frame), list(frame)))
         msg = self._run([(sdls_header_parser(), "parse_header")], msg)
-        return self._run([(sdls_authentication_verify(), "verify_message"), (sdls_decryption(encryption), "decrypt_message"),
-                          (ccsds_reader(), "decode_ccsds"), (encapsulation_parser(), "parse_packets")], self._with_keys(msg))
+        return self._run([(sdls_authentication_verify(), "verify_message"), (sdls_decryption(), "decrypt_message"),
+                          (ccsds_reader(), "decode_ccsds"), (encapsulation_parser(), "parse_packets")], self._with_keys(msg, service))
 
     def test_001_round_trip(self):
-        for encryption in (True, False):
+        for service in SERVICES:
             for size in (1, 5, 253, 254, 900):  # 2-byte encapsulation header up to 253, 4-byte above
-                with self.subTest(encryption=encryption, size=size):
+                with self.subTest(service=service, size=size):
                     payload = bytes((i * 7) & 0xFF for i in range(size))
-                    frame = self._transmit(payload, encryption)
+                    frame = self._transmit(payload, service)
                     self.assertEqual(((frame[2] & 3) << 8) | frame[3], len(frame) + 2 - 1)  # FECF included
-                    self.assertEqual(bytes(pmt.u8vector_elements(pmt.cdr(self._receive(frame, encryption)))), payload)
+                    self.assertEqual(bytes(pmt.u8vector_elements(pmt.cdr(self._receive(frame, service)))), payload)
 
     # Redirecting a command to another virtual channel or spacecraft is
     # caught as much as changing it.
     def test_002_changed_frame_is_rejected(self):
-        frame = self._transmit(bytes(64), True)
-        for index in (1, 2, 8, 20, len(frame) - 1):
-            changed = bytearray(frame)
-            changed[index] ^= 0x04
-            self.assertIsNone(self._receive(bytes(changed), True), f"byte {index}")
+        for service in ("authentication", "authenticated_encryption"):
+            frame = self._transmit(bytes(64), service)
+            for index in (1, 2, 8, 20, len(frame) - 1):
+                changed = bytearray(frame)
+                changed[index] ^= 0x04
+                self.assertIsNone(self._receive(bytes(changed), service), f"{service}, byte {index}")
 
 
 if __name__ == '__main__':

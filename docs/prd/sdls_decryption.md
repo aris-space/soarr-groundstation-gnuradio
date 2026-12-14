@@ -20,20 +20,23 @@ TX counterpart: [sdls_encryption](sdls_encryption.md).
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `in` | input | PDU: `(metadata_dict . u8vector)`, a transfer frame with its security header, without MAC and FECF; metadata with `crypt_key` and `sdls_counter`, as `sdls_encryption` takes them. | `pmt.cons({crypt_key: "0011…", sdls: {security_header: {sdls_counter: 7, …}}}, u8vector(header ‖ SPI ‖ counter ‖ ciphertext))` |
+| `in` | input | PDU: `(metadata_dict . u8vector)`, a transfer frame with its security header, without MAC and FECF; metadata with `sdls_service` and, to decrypt, `crypt_key`, as `sdls_encryption` takes them. | `pmt.cons({sdls_service: authenticated_encryption, crypt_key: "0011…"}, u8vector(header ‖ SPI ‖ counter ‖ ciphertext))` |
 | `out` | output | The frame's own headers as received, and the plaintext; `crypt_key` is removed from the metadata. | `pmt.cons({…}, u8vector(header ‖ data))` |
 
 ## Parameters
 
 | Name | Type | Default | Notes |
 |---|---|---|---|
-| `decryption_state` | bool | `True` | `False` leaves the data as it is (authentication only); the security header and `crypt_key` are removed all the same. |
 | `nonce` | bytes | 8 zero bytes | The fixed start of the AES counter block. Never transmitted: the other end needs the same value. Wrong type or length raises `TypeError`/`ValueError`. GRC takes it as the integer `nonce_hex`. |
 | `frame_type` | str | `"tc"` | `"tc"` or `"tm"`: where the frame's own headers end (see [sdls_apply.md](sdls_apply.md)). Anything else raises `ValueError`. |
 
 ## Behavior / edge cases / current error handling
 
-The counter block is `sdls_encryption`'s. A TC frame's length field is not
+Only a frame with the service `authenticated_encryption` is decrypted. The
+security header of every frame is removed: 2 bytes with `none`, otherwise 6.
+
+The counter block is `sdls_encryption`'s, with the counter from the frame
+itself, whose MAC covers it. A TC frame's length field is not
 lowered again: it stays what was transmitted, and `ccsds_reader` doesn't
 use it. Must come after the MAC check, since the MAC covers the encrypted
 bytes; decryption alone can't tell a changed frame from a good one.
@@ -57,5 +60,6 @@ None currently.
 
 `python/soarr/common/qa_sdls_blocks.py` covers the six single SDLS blocks
 together, for TC and TM frames, against frames it builds by hand:
-the recovered frame (`test_006`), authentication only (`test_007`), and
+the recovered frame (`test_006`), the other services (`test_007`), the
+frame's own counter used (`test_016`), and
 truncated or malformed input (`test_011`–`test_015`).

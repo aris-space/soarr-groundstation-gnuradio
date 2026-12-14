@@ -4,15 +4,9 @@ category: '[Soarr]/Common/SDLS'
 
 templates:
   imports: from gnuradio import soarr
-  make: soarr.sdls_apply(${mode}, bytes.fromhex('{:016x}'.format(${nonce_hex})), ${frame_type})
+  make: soarr.sdls_apply(bytes.fromhex('{:016x}'.format(${nonce_hex})), ${frame_type})
 
 parameters:
-- id: mode
-  label: SDLS Mode
-  dtype: enum
-  options: ['3', '1', '2']
-  option_labels: [Encryption and Authentication, Encryption only, Authentication only]
-  default: '3'
 - id: nonce_hex
   label: Nonce
   dtype: int
@@ -40,10 +34,10 @@ outputs:
 documentation: |-
   SDLS ApplySecurity (CCSDS 355.0-B-2), the sending end, in one block: SDLS Encryption, then SDLS Header Adder, then SDLS MAC Adder. It works on a whole transfer frame, since the MAC covers the frame's headers.
 
-  SDLS Mode selects the steps; it matches the RX side's SDLS Process. Nonce (8 bytes, never transmitted) is used by the encryption; RX needs the same value. TC Frame Encoder contains this block; on TM it goes between TM Frame Encoder (with the same SDLS Mode, via Key Database) and CRC Append.
+  What it does to a frame follows the service of its SPI, which Key Database puts into the metadata: none (SPI only, e.g. a beacon), authentication, or authenticated_encryption. Nonce (8 bytes, never transmitted) is used by the encryption; RX needs the same value. TC Frame Encoder contains this block; on TM it goes between TM Frame Encoder (set to the same SDLS Service, via Key Database) and CRC Append.
 
   Ports:
-  - in: transfer frame without FECF, with crypt_key, auth_key, spi and sdls_counter in the metadata.
+  - in: transfer frame without FECF, with sdls_service, crypt_key, auth_key, spi and sdls_counter in the metadata, from Key Database (TX).
   - out: the secured frame, for CRC Append. The keys are removed from the metadata.
 
 file_format: 1

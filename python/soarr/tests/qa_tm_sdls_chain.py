@@ -8,8 +8,9 @@
 
 """The TM chain with SDLS, TX to RX in one flowgraph. Between the CRCs the
 metadata is cleared, as on a real link: RX gets SCID, SPI and counter from
-the received bytes only."""
+the received bytes only, and the service from its own Key Database."""
 
+from pathlib import Path
 import time
 
 from gnuradio import blocks, digital, gr, gr_unittest
@@ -19,8 +20,9 @@ from gnuradio.soarr import (data_creator, encapsulation_header, encapsulation_pa
                             sdls_header_parser, sdls_process, tm_frame_decoder, tm_frame_encoder)
 from gnuradio.soarr.common.fecf import FECF_CRC
 
-SCID = 0x155  # the Key Database's dummy entry
-SPI = 1
+SCID = 0x155
+DB = dict(db_type=1, yaml_path=str(Path(__file__).resolve().parents[3] / "examples" / "db_client_example.yaml"))
+SERVICES = {1: "none", 2: "authentication", 4: "authenticated_encryption"}  # of the example database's SPIs
 PAYLOAD = bytes(range(256)) * 2  # three frames
 CRC = [FECF_CRC[key] for key in ("num_bits", "poly", "initial_value", "final_xor", "input_reflected", "result_reflected",
                                  "swap_endianness")]
@@ -49,17 +51,17 @@ class _link(gr.basic_block):
 
 class qa_tm_sdls_chain(gr_unittest.TestCase):
 
-    def _run(self, mode, flip_at=None, expected=1, timeout_s=3.0):
+    def _run(self, spi, flip_at=None, expected=1, timeout_s=3.0):
         """One payload from the Data Creator through TX, link and RX; the
         payloads that come out, and the frames that went over the link."""
-        source, link, sink = data_creator(data=PAYLOAD, scid=SCID, spi=SPI), _link(flip_at), blocks.message_debug()
+        source, link, sink = data_creator(data=PAYLOAD, scid=SCID, spi=spi), _link(flip_at), blocks.message_debug()
         secondary = dict(secondary_header=True, secondary_header_data=b"HB9XYZ".hex())
         chain = [(source, "out"), (encapsulation_header(), "in", "out"),
-                 (tm_frame_encoder(scid=SCID, vcid=2, frame_length=223, fecf=True, sdls_mode=mode, **secondary), "in", "out"),
-                 (key_database(role="tx", scid=SCID, spi=SPI), "in", "out"), (sdls_apply(mode, frame_type="tm"), "in", "out"),
+                 (tm_frame_encoder(scid=SCID, vcid=2, frame_length=223, fecf=True, sdls_service=SERVICES[spi], **secondary), "in", "out"),
+                 (key_database(role="tx", **DB), "in", "out"), (sdls_apply(frame_type="tm"), "in", "out"),
                  (digital.crc_append(*CRC, 0), "in", "out"), (link, "in", "out"), (digital.crc_check(*CRC, True, 0), "in", "ok"),
-                 (sdls_header_parser("tm"), "in", "out"), (key_database(role="rx", scid=SCID, spi=SPI), "in", "out"),
-                 (sdls_process(mode, frame_type="tm"), "in", "out"), (tm_frame_decoder(), "in", "out"),
+                 (sdls_header_parser("tm"), "in", "out"), (key_database(role="rx", **DB), "in", "out"),
+                 (sdls_process(frame_type="tm"), "in", "out"), (tm_frame_decoder(), "in", "out"),
                  (encapsulation_parser(), "in", "out"), (sink, "store")]
         tb = gr.top_block()
         for a, b in zip(chain, chain[1:]):
@@ -74,19 +76,22 @@ class qa_tm_sdls_chain(gr_unittest.TestCase):
         tb.wait()
         return [bytes(pmt.u8vector_elements(pmt.cdr(sink.get_message(i)))) for i in range(sink.num_messages())], link.frames
 
-    def test_001_round_trip_in_every_mode(self):
-        for mode in (1, 2, 3):  # encryption only, authentication only, both
-            payloads, frames = self._run(mode)
-            self.assertEqual(payloads, [PAYLOAD], f"mode {mode}")
+    # The receiver is the same for every SPI: beacon and session frames can
+    # arrive at one.
+    def test_001_round_trip_with_every_service(self):
+        for spi, service in SERVICES.items():
+            payloads, frames = self._run(spi)
+            self.assertEqual(payloads, [PAYLOAD], service)
             self.assertEqual([len(frame) for frame in frames], [223] * 3)
-            # Each frame has a counter of its own, after the 13 header bytes and the SPI.
-            self.assertEqual([int.from_bytes(frame[15:19], "big") for frame in frames], [0, 1, 2])
+            self.assertEqual([int.from_bytes(frame[13:15], "big") for frame in frames], [spi] * 3)  # after the headers
+            if service != "none":  # then a counter of its own in each frame
+                self.assertEqual([int.from_bytes(frame[15:19], "big") for frame in frames], [0, 1, 2])
 
     # A changed byte - data, or the VCID in the header - is found by the
     # FECF; the MAC behind it is tested in qa_sdls_blocks.
     def test_002_altered_frame_is_dropped(self):
         for flip_at in (1, 100):
-            self.assertEqual(self._run(3, flip_at=flip_at, expected=0, timeout_s=0.4)[0], [])
+            self.assertEqual(self._run(4, flip_at=flip_at, expected=0, timeout_s=0.4)[0], [])
 
 
 if __name__ == '__main__':

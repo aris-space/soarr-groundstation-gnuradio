@@ -2,11 +2,11 @@
 
 ## Purpose
 
-Reads a received transfer frame's SCID, VCID and SDLS Security Header into
-the metadata, so the RX Key Database can look up the keys and SDLS Process
-finds the counter. The frame passes through unchanged: its MAC covers these
-bytes, so they can only be removed once it is verified. GRC label **SDLS
-Header Parser**.
+Reads a received transfer frame's SCID, VCID and Security Parameter Index
+(SPI), the first field of the SDLS Security Header, into the metadata, so
+the RX Key Database can look up the frame's security association. Only that
+tells whether a counter and a MAC follow, so SDLS Process reads those. The
+frame passes through unchanged. GRC label **SDLS Header Parser**.
 
 ## Pipeline position
 
@@ -20,7 +20,7 @@ TM: digital.crc_check.ok → sdls_header_parser → key_database (role "rx") →
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
 | `in` | input | PDU: `(metadata_dict . u8vector)`, a received transfer frame, FECF checked and removed. | `pmt.cons({}, u8vector(21 55 10 4e 00 ‖ 00 01 00 00 00 2a ‖ …))` |
-| `out` | output | The same frame; metadata plus `scid`, `vcid` (int) and `sdls.security_header` with `spi`, `security_param_index` (int), `sdls_counter`, `initialization_vector` (uint64, since a PMT long is 32 bits signed on Windows). | `pmt.cons({scid: 341, vcid: 4, sdls: {security_header: {spi: 1, sdls_counter: 42, …}}}, u8vector(same frame))` |
+| `out` | output | The same frame; metadata plus `scid`, `vcid` (int) and `sdls.security_header` with `spi`, `security_param_index` (int, the same value). | `pmt.cons({scid: 341, vcid: 4, sdls: {security_header: {spi: 1, …}}}, u8vector(same frame))` |
 
 ## Parameters
 
@@ -31,8 +31,10 @@ TM: digital.crc_check.ok → sdls_header_parser → key_database (role "rx") →
 ## Behavior / edge cases / current error handling
 
 The fields are read before anything is verified, so they only select the
-key: a forged SPI or counter makes the MAC fail. Other keys under `sdls`
-are kept.
+security association: a forged SPI makes the MAC fail, unless it is the SPI
+of an entry without one (see the known issues of
+[sdls_authentication_verify.md](sdls_authentication_verify.md)). Other keys
+under `sdls` are kept.
 
 **Error handling** ([ADR-0003](../adr/0003-message-handler-error-policy.md)):
 the handler's whole body is wrapped in catch-log-drop. Everything that

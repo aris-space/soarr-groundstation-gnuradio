@@ -4,15 +4,9 @@ category: '[Soarr]/Common/SDLS'
 
 templates:
   imports: from gnuradio import soarr
-  make: soarr.sdls_encryption(${encryption_state}, bytes.fromhex('{:016x}'.format(${nonce_hex})), ${frame_type})
+  make: soarr.sdls_encryption(bytes.fromhex('{:016x}'.format(${nonce_hex})), ${frame_type})
 
 parameters:
-- id: encryption_state
-  label: Encryption State
-  dtype: enum
-  options: ['True', 'False']
-  option_labels: [Enabled, Disabled]
-  default: 'True'
 - id: nonce_hex
   label: Nonce
   dtype: int
@@ -38,10 +32,10 @@ outputs:
   optional: 0
 
 documentation: |-
-  Encrypts a transfer frame's data field with AES-256-CTR (CCSDS 355.0-B-2 SDLS); its headers stay readable. The 16-byte counter block is Nonce (8 bytes, never transmitted) + sdls_counter (4 bytes, sent as the IV) + a block counter (4 bytes) that starts at 0 for every message.
+  Encrypts a transfer frame's data field with AES-256-CTR (CCSDS 355.0-B-2 SDLS); its headers stay readable. Only frames whose service (from Key Database) is authenticated_encryption are encrypted, others pass through. The 16-byte counter block is Nonce (8 bytes, never transmitted) + sdls_counter (4 bytes, sent as the IV) + a block counter (4 bytes) that starts at 0 for every message.
 
   Ports:
-  - in: transfer frame without FECF, with crypt_key and sdls_counter in the metadata, from TC Primary Header Adder or TM Frame Encoder (via Key Database).
+  - in: transfer frame without FECF, with sdls_service, crypt_key and sdls_counter in the metadata, from TC Primary Header Adder or TM Frame Encoder (via Key Database).
   - out: the frame with its data encrypted, for SDLS Header Adder. crypt_key is removed from the metadata.
 
 file_format: 1

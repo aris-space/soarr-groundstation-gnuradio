@@ -11,7 +11,9 @@ import pmt
 
 # SDLS counter is transmitted as the IV in the SDLS security header
 # (sdls_header), so its range is the shared SDLS counter width.
-from .sdls_constants import SDLS_COUNTER_MAX
+from .sdls_constants import (SDLS_COUNTER_MAX, SERVICE_AUTHENTICATED_ENCRYPTION, SERVICE_AUTHENTICATION, SERVICE_NONE,
+                             SERVICES)
+from .sdls_frame import SERVICE_KEY
 
 try:
     import yaml
@@ -28,6 +30,10 @@ TEST_AUTH_KEY = "FFEEDDCCBBAA99887766554433221100FFEEDDCCBBAA9988776655443322110
 # as PMT_NIL, so the SDLS step that needs it drops the frame.
 KEY_STATE_ACTIVE = "active"
 KEY_STATES = (KEY_STATE_ACTIVE, "inactive")
+
+# The services that need each key; the others are answered as PMT_NIL.
+KEY_SERVICES = {"crypt_key": (SERVICE_AUTHENTICATED_ENCRYPTION,),
+                "auth_key": (SERVICE_AUTHENTICATION, SERVICE_AUTHENTICATED_ENCRYPTION)}
 
 class db_client(gr.basic_block):
     """Database client for unified SDLS/TC material lookup.
@@ -54,6 +60,7 @@ class db_client(gr.basic_block):
         sdls_counter: int = 0,
         key_state_enc: str = "active",
         key_state_auth: str = "active",
+        service: str = SERVICE_AUTHENTICATED_ENCRYPTION,
     ):
         """
         Args:
@@ -78,6 +85,9 @@ class db_client(gr.basic_block):
                 "active" or "inactive" (any case).
             key_state_auth (str): dummy-mode entry's authentication key
                 state, "active" or "inactive" (any case).
+            service (str): dummy-mode entry's SDLS service: "none" (SPI
+                only, no security), "authentication" or
+                "authenticated_encryption" (any case).
 
         Raises:
             TypeError | ValueError: type or port isn't convertible to
@@ -85,8 +95,8 @@ class db_client(gr.basic_block):
                 _to_int/_to_bool or str()).
             ValueError: type=0 with auto_reset_counters=True and a
                 crypt_key or auth_key other than the built-in test keys,
-                or key_state_enc/key_state_auth is not "active" or
-                "inactive".
+                key_state_enc/key_state_auth is not "active" or "inactive",
+                or service is none of the three.
         """
         gr.basic_block.__init__(self,
                 name="db_client",
@@ -119,6 +129,9 @@ class db_client(gr.basic_block):
         if self.dummy_key_state_enc is None or self.dummy_key_state_auth is None:
             raise ValueError(f"key_state_enc and key_state_auth must be one of {KEY_STATES}, "
                              f"got {key_state_enc!r} and {key_state_auth!r}.")
+        self.dummy_service = self._one_of(service, SERVICES)
+        if self.dummy_service is None:
+            raise ValueError(f"service must be one of {SERVICES}, got {service!r}.")
 
         if self.type == 0 and self.auto_reset_counters and not self._uses_test_keys():
             raise ValueError(
@@ -175,6 +188,7 @@ class db_client(gr.basic_block):
                     "SCID": scid,
                     "SPI": spi,
                     "VCID": self.dummy_vcid,
+                    "service": self.dummy_service,
                     "crypt_key": self.dummy_crypt_key,
                     "auth_key": self.dummy_auth_key,
                     "sdls_counter": sdls_counter,
@@ -206,27 +220,47 @@ class db_client(gr.basic_block):
                               f"for enc and auth, got {item.get('key_state')!r}; entry not loaded.")
             return None
 
+        service = self._one_of(item.get("service", SERVICE_AUTHENTICATED_ENCRYPTION), SERVICES)
+        if service is None:
+            self.logger.error(f"Entry SCID {scid_val} / SPI {spi_val}: service must be one of {SERVICES}, "
+                              f"got {item.get('service')!r}; entry not loaded.")
+            return None
+
         return {
             "SCID": scid_val,
             "SPI": spi_val,
             "VCID": vcid_val,
+            "service": service,
             "crypt_key": str(item.get("crypt_key", item.get("encryption_key", ""))),
             "auth_key": str(item.get("auth_key", item.get("authentication_key", ""))),
             "sdls_counter": self._to_int(item.get("sdls_counter"), default=0),
             "key_state": key_state,
         }
 
+    def _one_of(self, value, choices):
+        """
+        Args:
+            value: a setting as configured, e.g. "Active".
+            choices (tuple[str]): the values it can have.
+
+        Returns:
+            str or None: value in lower case if it is one of choices,
+                otherwise None. An empty YAML field (None) is not "none".
+        """
+        if not isinstance(value, str):
+            return None
+        value = value.strip().lower()
+        return value if value in choices else None
+
     def _key_state(self, value):
         """
         Args:
-            value: a key state as configured, e.g. "Active".
+            value: a key state as configured.
 
         Returns:
-            str or None: the state in lower case if it is one of
-                KEY_STATES, otherwise None.
+            str or None: see _one_of, with KEY_STATES.
         """
-        state = str(value).strip().lower()
-        return state if state in KEY_STATES else None
+        return self._one_of(value, KEY_STATES)
 
     def _load_yaml_db(self):
         if yaml is None:
@@ -487,10 +521,11 @@ class db_client(gr.basic_block):
 
         Publishes:
             "db_callback" (pmt_pair): metadata with the query's
-                `scid`/`spi` echoed back, plus the looked-up
-                `vcid`/`crypt_key`/`auth_key`/`sdls_counter` -
-                `crypt_key`/`auth_key` as `PMT_NIL` if that key is
-                inactive -, and the query's `db_request_id` if it has
+                `scid`/`spi` echoed back, plus the looked-up `vcid`,
+                `sdls_service` (symbol), `crypt_key`/`auth_key` - `PMT_NIL`
+                if the service doesn't need that key or it is inactive -
+                and, for a TX lookup with a service other than "none",
+                `sdls_counter`, and the query's `db_request_id` if it has
                 one (inject_db uses it to pair the response with its
                 request). Payload is the query's own payload if
                 `forward_body` is True and it's a u8vector, otherwise
@@ -525,7 +560,8 @@ class db_client(gr.basic_block):
             # the received frame, so it neither consumes nor is limited by
             # the counters, which protect TX against (key, counter) reuse.
             role = pmt.dict_ref(meta, pmt.intern("db_role"), pmt.PMT_NIL)
-            counts = not (pmt.is_symbol(role) and pmt.symbol_to_string(role) == "rx")
+            service = entry["service"]
+            counts = service != SERVICE_NONE and not (pmt.is_symbol(role) and pmt.symbol_to_string(role) == "rx")
 
             if counts and entry.get("sdls_counter_exhausted", False):
                 self.logger.error(
@@ -544,15 +580,19 @@ class db_client(gr.basic_block):
             response_meta = pmt.dict_add(response_meta, pmt.intern("scid"), pmt.from_long(int(entry.get("SCID", 0))))
             response_meta = pmt.dict_add(response_meta, pmt.intern("spi"), pmt.from_long(int(entry.get("SPI", 0))))
             response_meta = pmt.dict_add(response_meta, pmt.intern("vcid"), pmt.from_long(int(entry.get("VCID", 0))))
+            response_meta = pmt.dict_add(response_meta, pmt.intern(SERVICE_KEY), pmt.intern(service))
             for key_name, state_name in (("crypt_key", "enc"), ("auth_key", "auth")):
-                if entry["key_state"][state_name] == KEY_STATE_ACTIVE:
+                if service not in KEY_SERVICES[key_name]:
+                    key = pmt.PMT_NIL
+                elif entry["key_state"][state_name] == KEY_STATE_ACTIVE:
                     key = pmt.intern(str(entry.get(key_name, "")))
                 else:
                     key = pmt.PMT_NIL
                     self.logger.info(f"SCID {entry.get('SCID')} / SPI {entry.get('SPI')}: {key_name} is inactive; "
                                      f"not handed out.")
                 response_meta = pmt.dict_add(response_meta, pmt.intern(key_name), key)
-            response_meta = pmt.dict_add(response_meta, pmt.intern("sdls_counter"), pmt.from_uint64(sdls_counter))
+            if counts:
+                response_meta = pmt.dict_add(response_meta, pmt.intern("sdls_counter"), pmt.from_uint64(sdls_counter))
 
             # Echo inject_db's request id so it can pair this response with its request.
             request_id = pmt.dict_ref(meta, pmt.intern("db_request_id"), pmt.PMT_NIL)

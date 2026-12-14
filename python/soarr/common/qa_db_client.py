@@ -651,6 +651,54 @@ entries:
         self.assertEqual(self._keys(block, spi=2), (None, "DDDD"))
         self.assertEqual(self._keys(block, spi=3), "no answer")
 
+    def _answer(self, block, spi=1, role="tx"):
+        """(service, counter or None) of one lookup, None without an answer."""
+        query = self._build_query(341, spi)
+        query = pmt.cons(pmt.dict_add(pmt.car(query), pmt.intern("db_role"), pmt.intern(role)), pmt.cdr(query))
+        original_pub, published = self._capture_pub(block)
+        try:
+            block.make_db_call(query)
+        finally:
+            self._restore_pub(block, original_pub)
+        if not published:
+            return None
+        meta = pmt.car(published[0][1])
+        counter = self._meta_int(meta, "sdls_counter") if pmt.dict_has_key(meta, pmt.intern("sdls_counter")) else None
+        return pmt.symbol_to_string(pmt.dict_ref(meta, pmt.intern("sdls_service"), pmt.PMT_NIL)), counter
+
+    # Only the keys the service uses are handed out, and only a frame that
+    # carries a counter uses one up.
+    def test_029_services(self):
+        for service, keys, counters in (("authenticated_encryption", (TEST_CRYPT_KEY, TEST_AUTH_KEY), (1, 2)),
+                                        ("authentication", (None, TEST_AUTH_KEY), (1, 2)),
+                                        ("none", (None, None), (None, None))):
+            block = db_client(type=0, service=service)
+            self.assertEqual(self._keys(block), keys)
+            self.assertEqual([self._answer(block) for _ in range(2)], [(service, counter) for counter in counters])
+            self.assertEqual(self._answer(block, role="rx"), (service, None))
+        with self.assertRaises(ValueError):
+            db_client(type=0, service="encryption")
+
+    # A missing service means full protection. Anything unknown, an empty
+    # field included, makes the entry invalid instead of unprotected.
+    def test_030_yaml_services(self):
+        yaml_content = """
+entries:
+  "a": {SCID: 341, SPI: 1, service: none}
+  "b": {SCID: 341, SPI: 2, service: Authentication, auth_key: "BBBB"}
+  "c": {SCID: 341, SPI: 3, crypt_key: "CCCC", auth_key: "DDDD"}
+  "d": {SCID: 341, SPI: 4, service: encryption, crypt_key: "CCCC", auth_key: "DDDD"}
+  "e": {SCID: 341, SPI: 5, service: null, crypt_key: "CCCC", auth_key: "DDDD"}
+  "f": {SCID: 341, SPI: 6, service: , crypt_key: "CCCC", auth_key: "DDDD"}
+"""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            yaml_path = Path(tmp_dir) / "db.yaml"
+            yaml_path.write_text(yaml_content, encoding="utf-8")
+            block = db_client(type=1, yaml_path=str(yaml_path))
+
+        self.assertEqual([self._answer(block, spi=spi) for spi in range(1, 7)],
+                         [("none", None), ("authentication", 0), ("authenticated_encryption", 0), None, None, None])
+
 
 if __name__ == '__main__':
     gr_unittest.run(qa_db_client)

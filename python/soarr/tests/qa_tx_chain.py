@@ -32,7 +32,6 @@ from gnuradio.soarr import tc_primary_header
 
 
 LAYOUT_DB_TYPE = 0
-LAYOUT_SDLS_ENABLED = True
 LAYOUT_TC_SCID = 0 # Default
 LAYOUT_TC_VCID = 0 # Default
 
@@ -93,8 +92,8 @@ class layout(gr.top_block):
         self.encapsulation_header = encapsulation_header(user_defined_field=0)
 
         # Row 2: SDLS protection path
-        self.sdls_encryption = sdls_encryption(encryption_state=LAYOUT_SDLS_ENABLED)
-        self.sdls_authentication = sdls_authentication(authentication_state=LAYOUT_SDLS_ENABLED)
+        self.sdls_encryption = sdls_encryption()
+        self.sdls_authentication = sdls_authentication()
         self.sdls_header = sdls_header()
 
         # Row 3: TC framing path
@@ -292,9 +291,9 @@ class qa_tx_chain(gr_unittest.TestCase):
         """Verify one SCID can resolve to multiple distinct SPI entries with unique material."""
 
         TEST_SCID = 341
-        TEST_SPI_1 = 1
-        TEST_SPI_2 = 2
-        TEST_VCID_1 = 18
+        TEST_SPI_1 = 4
+        TEST_SPI_2 = 5
+        TEST_VCID_1 = 4
         TEST_VCID_2 = 5
         TEST_SDLS_COUNTER_1 = 0
         TEST_SDLS_COUNTER_2 = 120
@@ -317,8 +316,8 @@ class qa_tx_chain(gr_unittest.TestCase):
             client.make_db_call(msg)
 
         try:
-            _query(TEST_SCID, TEST_SPI_1) # SCID 341 with SPI 1 should return one entry
-            _query(TEST_SCID, TEST_SPI_2) # SCID 341 with SPI 2 should return an other entry
+            _query(TEST_SCID, TEST_SPI_1) # SCID 341 with SPI 4 should return one entry
+            _query(TEST_SCID, TEST_SPI_2) # SCID 341 with SPI 5 should return an other entry
         finally:
             self._restore_port(client, original_pub)
 

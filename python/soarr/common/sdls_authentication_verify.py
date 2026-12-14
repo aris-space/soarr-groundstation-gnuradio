@@ -12,6 +12,7 @@ from gnuradio import gr
 import pmt
 
 from . import sdls_frame
+from .sdls_constants import SERVICE_NONE, SPI_BYTES
 
 
 class sdls_authentication_verify(gr.basic_block):
@@ -19,15 +20,15 @@ class sdls_authentication_verify(gr.basic_block):
     Verify and remove the MAC sdls_authentication appended, the first step
     of SDLS ProcessSecurity (CCSDS 355.0-B-2). A frame whose MAC is wrong is
     dropped: its data, headers, SPI or counter were changed, or the key is
-    another one.
+    another one. The counter of a verified frame goes into the metadata.
+
+    A frame with the service "none" has no MAC and passes through: anyone
+    can have sent it. `sdls_service` stays in the metadata to tell.
     """
 
-    def __init__(self, authentication_state: bool = True, frame_type: str = sdls_frame.TC):
+    def __init__(self, frame_type: str = sdls_frame.TC):
         """
         Args:
-            authentication_state (bool): False passes frames through
-                unchanged and unverified; only `auth_key` is removed from
-                the metadata.
             frame_type (str): "tc" or "tm".
 
         Raises:
@@ -35,7 +36,6 @@ class sdls_authentication_verify(gr.basic_block):
         """
         gr.basic_block.__init__(self, name="SDLS MAC Verifier", in_sig=None, out_sig=None)
 
-        self.authentication_state = bool(authentication_state)
         self.frame_type = sdls_frame.check_frame_type(frame_type)
 
         self.message_port_register_in(pmt.intern("in"))
@@ -46,26 +46,28 @@ class sdls_authentication_verify(gr.basic_block):
         """
         Args:
             msg (pmt_pair): PDU with a received transfer frame, FECF
-                removed, and, if authentication_state is True, `auth_key`
-                in the metadata.
+                removed, and `sdls_service` and, unless that is "none",
+                `auth_key` in the metadata.
 
         Publishes:
             "out" (pmt_pair): the frame without its MAC, and the metadata
-                without `auth_key`.
+                without `auth_key`, plus, if there was a MAC,
+                sdls.security_header.sdls_counter (uint64, since a PMT long
+                is 32 bits signed on Windows).
 
         Drops when:
             - msg is not a PDU with a dict and a u8vector (error - the frame was checked and parsed before, not raw RF noise)
             - the frame is too short for its headers, the security header and a MAC (error - same)
-            - auth_key is absent or invalid (error - same)
+            - sdls_service or a needed auth_key is absent or invalid (error - same)
             - the MAC doesn't match (error - same; the frame passed its FECF, so this is a wrong key or a forged frame)
             - verifying or publishing fails (error - same)
         """
         try:
             meta, frame = sdls_frame.unpack(msg)
-            if self.authentication_state:
-                shortest = (sdls_frame.header_bytes(frame, self.frame_type) + sdls_frame.SECURITY_HEADER_BYTES
-                            + sdls_frame.MAC_BYTES)
-                if len(frame) < shortest:
+            service = sdls_frame.read_service(meta)
+            if service != SERVICE_NONE:
+                start = sdls_frame.header_bytes(frame, self.frame_type)
+                if len(frame) < start + sdls_frame.added_bytes(service):
                     raise ValueError(f"{len(frame)} bytes are too short for a security header and a MAC")
                 frame, tag = frame[:-sdls_frame.MAC_BYTES], frame[-sdls_frame.MAC_BYTES:]
                 mac = CMAC.new(sdls_frame.read_key(meta, "auth_key"), ciphermod=AES)
@@ -74,6 +76,8 @@ class sdls_authentication_verify(gr.basic_block):
                     mac.verify(tag)
                 except ValueError:
                     raise ValueError("the MAC doesn't match") from None
+                counter = frame[start + SPI_BYTES:start + sdls_frame.security_header_bytes(service)]
+                meta = sdls_frame.set_counter(meta, int.from_bytes(counter, "big"))
             meta = pmt.dict_delete(meta, pmt.intern("auth_key"))
             self.message_port_pub(pmt.intern("out"), sdls_frame.pack(meta, frame))
         except Exception as exc:
