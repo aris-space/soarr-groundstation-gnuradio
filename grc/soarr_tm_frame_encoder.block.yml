@@ -25,11 +25,11 @@ parameters:
   dtype: enum
   options: ['False', 'True']
   option_labels: [Disabled, Enabled]
-  default: 'False'
+  default: 'True'
 - id: secondary_header_data
   label: Secondary Header Data (hex)
   dtype: string
-  default: '00'
+  default: '4E3043414C4C'
   hide: ${ 'none' if secondary_header == 'True' else 'all' }
 - id: ocf
   label: Operational Control Field
@@ -47,7 +47,7 @@ parameters:
   dtype: enum
   options: ['False', 'True']
   option_labels: [Disabled, Enabled]
-  default: 'False'
+  default: 'True'
 - id: sdls_service
   label: SDLS Service
   dtype: enum
@@ -79,7 +79,8 @@ documentation: |-
 
   Frame Length: fixed for the channel; 223 x interleaving depth fills Reed-Solomon (255,223) codewords, at most 2048. The data field is what remains after the headers, OCF and FECF.
   SCID / VCID: used when the metadata carries no scid / vcid. Frame counts run per spacecraft (master channel) and per virtual channel.
-  Secondary Header Data: 1 to 63 bytes in hexadecimal, fixed length; the metadata key secondary_header (bytes of the same length) replaces it per PDU.
+  The defaults are the SOARR downlink's: secondary header and FECF on, no OCF (SOARR doesn't use it).
+  Secondary Header Data: for SOARR the callsign, in every frame. The default is the placeholder N0CALL in ASCII; set the real callsign before transmitting. 1 to 63 bytes in hexadecimal, fixed length; the metadata key secondary_header (bytes of the same length) replaces it per PDU.
   OCF Value: 4 bytes, e.g. a CLCW; the metadata key ocf replaces it per PDU.
   FECF: CRC-16/CCITT over the whole frame, as on TC.
   SDLS Service: with SDLS, leaves room for the security header and MAC that SDLS Apply adds to the frame after this block, and for the FECF, if enabled, that CRC Append adds after that. It must be the service of the SPI the frames are sent with. Connect: TM Frame Encoder -> Key Database (TX) -> SDLS Apply (Frame Type TM) -> CRC Append. Not possible together with an OCF.

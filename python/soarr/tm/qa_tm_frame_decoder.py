@@ -77,6 +77,16 @@ def _space_packet(data_length, apid=0x64):
             + bytes(i % 256 for i in range(data_length)))
 
 
+def _encoder(**kwargs):
+    """A frame encoder with only the fields asked for."""
+    return tm_frame_encoder(**{"secondary_header": False, "fecf": False, **kwargs})
+
+
+def _decoder(**kwargs):
+    """The frame decoder for frames without an FECF, unless asked for."""
+    return tm_frame_decoder(**{"fecf": False, **kwargs})
+
+
 class qa_tm_frame_decoder(gr_unittest.TestCase):
 
     def _pdu(self, data, meta=None):
@@ -118,9 +128,9 @@ class qa_tm_frame_decoder(gr_unittest.TestCase):
     # frame's metadata and its SCID, VCID and frame counts.
     def test_001_one_packet_in_one_frame(self):
         packet = _packet(10)
-        (frame,) = self._encode(tm_frame_encoder(scid=0x2AB, vcid=5), packet)
+        (frame,) = self._encode(_encoder(scid=0x2AB, vcid=5), packet)
         meta = pmt.dict_add(pmt.make_dict(), pmt.intern("frame_id"), pmt.from_long(7))
-        published = self._decode(tm_frame_decoder(), [self._pdu(frame, meta)])
+        published = self._decode(_decoder(), [self._pdu(frame, meta)])
         self.assertEqual(self._packets(published), [packet])
         (msg,) = published["out"]
         self.assertEqual([self._meta(msg, k) for k in ("scid", "vcid", "mc_frame_count", "vc_frame_count", "frame_id")],
@@ -134,12 +144,12 @@ class qa_tm_frame_decoder(gr_unittest.TestCase):
     def test_002_several_packets_in_one_frame(self):
         p1, p2 = _packet(5, 1), _packet(7, 2)
         frame = _frame(p1 + bytes([IDLE]) + p2 + bytes([IDLE]) * 7, fhp=0)
-        self.assertEqual(self._packets(self._decode(tm_frame_decoder(), [frame])), [p1, p2])
+        self.assertEqual(self._packets(self._decode(_decoder(), [frame])), [p1, p2])
 
     # Packets split across frames come back whole: with idle fill in the
     # last frame and with an exact fit, one after the other.
     def test_003_packet_split_across_frames(self):
-        encoder, decoder = tm_frame_encoder(frame_length=223), tm_frame_decoder()
+        encoder, decoder = _encoder(frame_length=223), _decoder()
         p1, p2, p3 = _packet(500, 1), _packet(2 * 217, 2), _packet(217, 3)
         frames = self._encode(encoder, p1) + self._encode(encoder, p2) + self._encode(encoder, p3)
         self.assertEqual(len(frames), 6)
@@ -153,7 +163,7 @@ class qa_tm_frame_decoder(gr_unittest.TestCase):
         f1 = _frame(p1 + p2[:3], fhp=0, vc_count=0)
         f2 = _frame(p2[3:23], fhp=NO_PACKET_START, vc_count=1)
         f3 = _frame(p2[23:] + bytes([IDLE]) * 13, fhp=7, vc_count=2)
-        self.assertEqual(self._packets(self._decode(tm_frame_decoder(), [f1, f2, f3])), [p1, p2])
+        self.assertEqual(self._packets(self._decode(_decoder(), [f1, f2, f3])), [p1, p2])
 
     # An idle-only frame carries nothing; the end of a packet whose start
     # wasn't received is dropped, the packet after it kept.
@@ -162,28 +172,28 @@ class qa_tm_frame_decoder(gr_unittest.TestCase):
         frames = [_frame(bytes([IDLE]) * 20, fhp=ONLY_IDLE_DATA, vc_count=0),
                   _frame(bytes(range(20)), fhp=NO_PACKET_START, vc_count=1),
                   _frame(bytes(5) + p1 + bytes([IDLE]) * 7, fhp=5, vc_count=2)]
-        published = self._decode(tm_frame_decoder(), frames)
+        published = self._decode(_decoder(), frames)
         self.assertEqual(self._packets(published), [p1])
 
         # A decoder started in the middle of a packet waits for the next one.
         p2 = _packet(500, 2)
-        later = self._encode(tm_frame_encoder(), p2)
-        self.assertEqual(self._packets(self._decode(tm_frame_decoder(), later[1:] + later)), [p2])
+        later = self._encode(_encoder(), p2)
+        self.assertEqual(self._packets(self._decode(_decoder(), later[1:] + later)), [p2])
 
     # A lost frame (a gap in the VC frame count) discards the packet in
     # progress; the next packet comes through.
     def test_006_lost_frame_discards_the_packet(self):
-        encoder = tm_frame_encoder(frame_length=223)
+        encoder = _encoder(frame_length=223)
         p1, p2 = _packet(500, 1), _packet(300, 2)
         f1, f2 = self._encode(encoder, p1), self._encode(encoder, p2)
-        self.assertEqual(self._packets(self._decode(tm_frame_decoder(), [f1[0], f1[2]] + f2)), [p2])
+        self.assertEqual(self._packets(self._decode(_decoder(), [f1[0], f1[2]] + f2)), [p2])
 
         # Also across the count wrap: 255 -> 1 is a gap, 255 -> 0 isn't.
         p3 = _packet(30, 3)
         frames = [_frame(p3[:20], fhp=0, vc_count=255), _frame(p3[20:] + bytes([IDLE]) * 10, fhp=10, vc_count=1)]
-        self.assertEqual(self._packets(self._decode(tm_frame_decoder(), frames)), [])
+        self.assertEqual(self._packets(self._decode(_decoder(), frames)), [])
         frames[1] = _frame(p3[20:] + bytes([IDLE]) * 10, fhp=10, vc_count=0)
-        self.assertEqual(self._packets(self._decode(tm_frame_decoder(), frames)), [p3])
+        self.assertEqual(self._packets(self._decode(_decoder(), frames)), [p3])
 
     # The First Header Pointer must agree with the packet in progress;
     # if it doesn't, the packet is discarded and decoding continues at it.
@@ -191,42 +201,42 @@ class qa_tm_frame_decoder(gr_unittest.TestCase):
         p1, p2 = _packet(30, 1), _packet(6, 2)
         start = _frame(p1[:20], fhp=0, vc_count=0)
         early = _frame(p1[20:24] + p2 + bytes([IDLE]) * 10, fhp=4, vc_count=1)  # p1 needs 10 more bytes
-        self.assertEqual(self._packets(self._decode(tm_frame_decoder(), [start, early])), [p2])
+        self.assertEqual(self._packets(self._decode(_decoder(), [start, early])), [p2])
         late = _frame(p1[20:] + bytes([IDLE]) * 4 + p2, fhp=14, vc_count=1)  # p1 ends at 10
-        self.assertEqual(self._packets(self._decode(tm_frame_decoder(), [start, late])), [p2])
+        self.assertEqual(self._packets(self._decode(_decoder(), [start, late])), [p2])
         unmarked = _frame(p1[20:] + p2 + bytes([IDLE]) * 4, fhp=NO_PACKET_START, vc_count=1)
-        self.assertEqual(self._packets(self._decode(tm_frame_decoder(), [start, unmarked])), [])
+        self.assertEqual(self._packets(self._decode(_decoder(), [start, unmarked])), [])
         exact = _frame(p1[20:] + p2 + bytes([IDLE]) * 4, fhp=10, vc_count=1)
-        self.assertEqual(self._packets(self._decode(tm_frame_decoder(), [start, exact])), [p1, p2])
+        self.assertEqual(self._packets(self._decode(_decoder(), [start, exact])), [p1, p2])
 
     # The secondary header is read from its flag and published; with
     # fecf, a frame with a wrong FECF is dropped.
     def test_008_secondary_header_and_fecf(self):
-        encoder = tm_frame_encoder(frame_length=40, secondary_header=True, secondary_header_data="AABBCC",
+        encoder = _encoder(frame_length=40, secondary_header=True, secondary_header_data="AABBCC",
                                        fecf=True)
         packet = _packet(60)
         frames = self._encode(encoder, packet)
-        published = self._decode(tm_frame_decoder(fecf=True), frames)
+        published = self._decode(_decoder(fecf=True), frames)
         self.assertEqual(self._packets(published), [packet])
         self.assertEqual(self._meta(published["out"][0], "secondary_header"), bytes.fromhex("AABBCC"))
 
         broken = bytearray(frames[1])
         broken[20] ^= 0x01
-        self.assertEqual(self._packets(self._decode(tm_frame_decoder(fecf=True), [frames[0], bytes(broken)])), [])
+        self.assertEqual(self._packets(self._decode(_decoder(fecf=True), [frames[0], bytes(broken)])), [])
         short = _packet(5)
         (frame,) = self._encode(encoder, short)
         bad_crc = frame[:-1] + bytes([frame[-1] ^ 0xFF])
-        self.assertEqual(self._packets(self._decode(tm_frame_decoder(fecf=True), [bad_crc])), [])
+        self.assertEqual(self._packets(self._decode(_decoder(fecf=True), [bad_crc])), [])
 
     # Every frame with an OCF publishes it, also without a packet start
     # or with only idle data; packets carry the OCF of their first frame.
     def test_009_ocf_of_every_frame(self):
-        encoder = tm_frame_encoder(frame_length=223, ocf=True, ocf_value=0xA1B2C3D4)
+        encoder = _encoder(frame_length=223, ocf=True, ocf_value=0xA1B2C3D4)
         packet = _packet(500)
         frames = self._encode(encoder, packet)
         frames.append(_frame(bytes([IDLE]) * 10, fhp=ONLY_IDLE_DATA, vc_count=3, mc_count=3,
                              ocf=bytes.fromhex("01020304")))
-        published = self._decode(tm_frame_decoder(), frames)
+        published = self._decode(_decoder(), frames)
         self.assertEqual(self._packets(published, "ocf"), [bytes.fromhex("A1B2C3D4")] * 3 + [bytes.fromhex("01020304")])
         self.assertEqual([self._meta(m, "vc_frame_count") for m in published["ocf"]], [0, 1, 2, 3])
         self.assertEqual([self._meta(m, "scid") for m in published["ocf"]], [0] * 4)
@@ -237,24 +247,24 @@ class qa_tm_frame_decoder(gr_unittest.TestCase):
     # skipped; a frame can mix them with encapsulation packets.
     def test_010_space_packets(self):
         packet = _space_packet(300)
-        published = self._decode(tm_frame_decoder(), self._encode(tm_frame_encoder(), packet))
+        published = self._decode(_decoder(), self._encode(_encoder(), packet))
         self.assertEqual(self._packets(published, "space_packets"), [packet])
         self.assertEqual(published["out"], [])
 
         idle, s1, e1 = _space_packet(3, apid=0x7FF), _space_packet(4), _packet(5)
         frame = _frame(idle + s1 + e1 + bytes([IDLE]) * 3, fhp=0)
-        published = self._decode(tm_frame_decoder(), [frame])
+        published = self._decode(_decoder(), [frame])
         self.assertEqual(self._packets(published, "space_packets"), [s1])
         self.assertEqual(self._packets(published), [e1])
 
     # Each virtual channel keeps its own packet in progress and count.
     def test_011_interleaved_virtual_channels(self):
-        encoder = tm_frame_encoder(frame_length=223)
+        encoder = _encoder(frame_length=223)
         p1, p2 = _packet(500, 1), _packet(400, 2)
         f1 = self._encode(encoder, p1, pmt.dict_add(pmt.make_dict(), pmt.intern("vcid"), pmt.from_long(1)))
         f2 = self._encode(encoder, p2, pmt.dict_add(pmt.make_dict(), pmt.intern("vcid"), pmt.from_long(2)))
         interleaved = [f1[0], f2[0], f1[1], f2[1], f1[2]]
-        published = self._decode(tm_frame_decoder(), interleaved)
+        published = self._decode(_decoder(), interleaved)
         self.assertEqual(self._packets(published), [p2, p1])
         self.assertEqual([self._meta(m, "vcid") for m in published["out"]], [2, 1])
 
@@ -265,10 +275,10 @@ class qa_tm_frame_decoder(gr_unittest.TestCase):
         frames = [_frame(p1 + bytes([IDLE]) * 5, fhp=0, scid=5, vcid=1, ocf=ocf),
                   _frame(p1 + bytes([IDLE]) * 5, fhp=0, scid=6, vcid=1, ocf=ocf),
                   _frame(p1 + bytes([IDLE]) * 5, fhp=0, scid=5, vcid=2, ocf=ocf)]
-        for decoder, expected in ((tm_frame_decoder(), [(5, 1), (6, 1), (5, 2)]),
-                                  (tm_frame_decoder(scid_filter_enable=True, scid=5), [(5, 1), (5, 2)]),
-                                  (tm_frame_decoder(vcid_filter_enable=True, vcid=1), [(5, 1), (6, 1)]),
-                                  (tm_frame_decoder(scid_filter_enable=True, scid=5, vcid_filter_enable=True,
+        for decoder, expected in ((_decoder(), [(5, 1), (6, 1), (5, 2)]),
+                                  (_decoder(scid_filter_enable=True, scid=5), [(5, 1), (5, 2)]),
+                                  (_decoder(vcid_filter_enable=True, vcid=1), [(5, 1), (6, 1)]),
+                                  (_decoder(scid_filter_enable=True, scid=5, vcid_filter_enable=True,
                                                     vcid=2), [(5, 2)])):
             published = self._decode(decoder, frames)
             for port in ("out", "ocf"):
@@ -276,7 +286,7 @@ class qa_tm_frame_decoder(gr_unittest.TestCase):
 
         for kwargs in ({"scid": 0x400}, {"scid": -1}, {"vcid": 8}, {"vcid": -1}):
             with self.assertRaises(ValueError, msg=str(kwargs)):
-                tm_frame_decoder(**kwargs)
+                _decoder(**kwargs)
 
     def test_013_malformed_input_is_dropped(self):
         p1 = _packet(5)
@@ -290,15 +300,15 @@ class qa_tm_frame_decoder(gr_unittest.TestCase):
                     self._pdu(_frame(bytes([0x40]) + bytes(9), fhp=0)),          # version 010: no length field
                     self._pdu(_frame(bytes([0xFD, 0x01]) + bytes(8), fhp=0)),   # length shorter than its header
                     self._pdu(_frame(bytes([0xFC]) + bytes(9), fhp=0))):          # length of length 00, not idle
-            published = self._decode(tm_frame_decoder(), [msg])
+            published = self._decode(_decoder(), [msg])
             self.assertEqual(sum(len(v) for v in published.values()), 0, str(msg))
 
         # Sync flag 1: the OCF still comes out, the data field doesn't.
-        published = self._decode(tm_frame_decoder(), [_frame(p1 + bytes(5), fhp=0, sync=1, ocf=bytes(4))])
+        published = self._decode(_decoder(), [_frame(p1 + bytes(5), fhp=0, sync=1, ocf=bytes(4))])
         self.assertEqual((len(published["out"]), len(published["ocf"])), (0, 1))
 
         # An undelimitable packet drops the rest of its frame only.
-        decoder = tm_frame_decoder()
+        decoder = _decoder()
         published = self._decode(decoder, [_frame(p1 + bytes([0x40]) + bytes(4), fhp=0, vc_count=8), good])
         self.assertEqual(self._packets(published), [p1, p1])
 
@@ -314,8 +324,8 @@ class qa_tm_frame_decoder(gr_unittest.TestCase):
     def test_014_round_trip_through_reed_solomon(self):
         payloads = [bytes(range(200)) * 3, b"short", bytes(217)]
         tb = gr.top_block()
-        chain = [encapsulation_header(), tm_frame_encoder(frame_length=223), satellites.encode_rs(True, 1),
-                 satellites.decode_rs(True, 1), tm_frame_decoder(), encapsulation_parser()]
+        chain = [encapsulation_header(), _encoder(frame_length=223), satellites.encode_rs(True, 1),
+                 satellites.decode_rs(True, 1), _decoder(), encapsulation_parser()]
         sink = blocks.message_debug()
         for a, b in zip(chain, chain[1:]):
             tb.msg_connect((a, "out"), (b, "in"))
@@ -329,6 +339,16 @@ class qa_tm_frame_decoder(gr_unittest.TestCase):
         tb.stop()
         tb.wait()
         self.assertEqual([self._payload(sink.get_message(i)) for i in range(sink.num_messages())], payloads)
+
+    # Encoder and decoder work together with their defaults.
+    def test_015_defaults(self):
+        packet = _packet(500)
+        frames = self._encode(tm_frame_encoder(), packet)
+        published = self._decode(tm_frame_decoder(), frames)
+        self.assertEqual(self._packets(published), [packet])
+        (msg,) = published["out"]
+        secondary = pmt.dict_ref(pmt.car(msg), pmt.intern("secondary_header"), pmt.PMT_NIL)
+        self.assertEqual(bytes(pmt.u8vector_elements(secondary)), b"N0CALL")
 
 
 if __name__ == '__main__':

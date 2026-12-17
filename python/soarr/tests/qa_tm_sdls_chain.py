@@ -55,13 +55,12 @@ class qa_tm_sdls_chain(gr_unittest.TestCase):
         """One payload from the Data Creator through TX, link and RX; the
         payloads that come out, and the frames that went over the link."""
         source, link, sink = data_creator(data=PAYLOAD, scid=SCID, spi=spi), _link(flip_at), blocks.message_debug()
-        secondary = dict(secondary_header=True, secondary_header_data=b"HB9XYZ".hex())
         chain = [(source, "out"), (encapsulation_header(), "in", "out"),
-                 (tm_frame_encoder(scid=SCID, vcid=2, frame_length=223, fecf=True, sdls_service=SERVICES[spi], **secondary), "in", "out"),
+                 (tm_frame_encoder(scid=SCID, vcid=2, sdls_service=SERVICES[spi]), "in", "out"),
                  (key_database(role="tx", **DB), "in", "out"), (sdls_apply(frame_type="tm"), "in", "out"),
                  (digital.crc_append(*CRC, 0), "in", "out"), (link, "in", "out"), (digital.crc_check(*CRC, True, 0), "in", "ok"),
                  (sdls_header_parser("tm"), "in", "out"), (key_database(role="rx", **DB), "in", "out"),
-                 (sdls_process(frame_type="tm"), "in", "out"), (tm_frame_decoder(), "in", "out"),
+                 (sdls_process(frame_type="tm"), "in", "out"), (tm_frame_decoder(fecf=False), "in", "out"),
                  (encapsulation_parser(), "in", "out"), (sink, "store")]
         tb = gr.top_block()
         for a, b in zip(chain, chain[1:]):

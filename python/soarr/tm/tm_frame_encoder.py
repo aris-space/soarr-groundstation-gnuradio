@@ -24,13 +24,18 @@ FHP_NO_PACKET_START = 0x7FF  # 132.0-B-3 4.1.2.7.6.4
 SEGMENT_LENGTH_ID = 0b11     # 132.0-B-3 4.1.2.7.5.2, synchronization flag 0
 IDLE_PACKET = 0xE0  # CCSDS 133.1-B: a one-byte Encapsulation Idle Packet
 BURST_MORE = pmt.intern("burst_more")
+# The callsign in the secondary header until the real one is set: "N0CALL",
+# the usual placeholder, which no station has.
+CALLSIGN_PLACEHOLDER = "4E3043414C4C"
 
 
 class tm_frame_encoder(gr.basic_block):
     """
     Build CCSDS TM Transfer Frames (132.0-B-3) of a fixed length from one
     packet per PDU: primary header, optional secondary header, data field,
-    optional Operational Control Field and Frame Error Control Field.
+    optional Operational Control Field and Frame Error Control Field. The
+    defaults are the SOARR downlink's: a secondary header with the callsign
+    and an FECF, no OCF.
 
     The packet is an encapsulation packet or a Space Packet whose length
     field gives the PDU length: the receiver finds where it ends only from
@@ -49,8 +54,8 @@ class tm_frame_encoder(gr.basic_block):
     """
 
     def __init__(self, scid: int = 0x0, vcid: int = 0x0, frame_length: int = 223,
-                 secondary_header: bool = False, secondary_header_data: str = "00",
-                 ocf: bool = False, ocf_value: int = 0x0, fecf: bool = False,
+                 secondary_header: bool = True, secondary_header_data: str = CALLSIGN_PLACEHOLDER,
+                 ocf: bool = False, ocf_value: int = 0x0, fecf: bool = True,
                  sdls_service: str = ""):
         """
         Args:
@@ -63,7 +68,8 @@ class tm_frame_encoder(gr.basic_block):
             secondary_header (bool): add a Transfer Frame Secondary Header.
             secondary_header_data (str): its data field in hexadecimal, 1 to
                 63 bytes, used when the metadata carries none; only with
-                secondary_header.
+                secondary_header. For SOARR the callsign in ASCII; the
+                default is the placeholder "N0CALL".
             ocf (bool): add an Operational Control Field.
             ocf_value (int): its 4 bytes, used when the metadata carries
                 none; only with ocf.
@@ -182,8 +188,9 @@ class tm_frame_encoder(gr.basic_block):
 
         Publishes:
             "out" (pmt_pair): one PDU per frame, frame_length bytes (less
-                what is added later, with sdls_service), in order, each with the input metadata plus `burst_more`:
-                True on every frame but the last, False on the last.
+                what is added later, with sdls_service), in order, each with
+                the input metadata plus `burst_more`: True on every frame
+                but the last, False on the last.
 
         Drops when:
             - msg is not a pair, its metadata not a dict, or its payload not a u8vector (error - malformed input at the TX boundary, not raw RF noise)

@@ -7,7 +7,9 @@ one packet per PDU: primary header, optional secondary header, data
 field, optional Operational Control Field (OCF) and Frame Error Control
 Field (FECF). GRC label **TM Frame Encoder**, category
 `[Soarr]/TM (Telemetry)/Frame` — the TM counterpart of
-`tc_primary_header`, with the splitting into frames that TM needs.
+`tc_primary_header`, with the splitting into frames that TM needs. The
+defaults are the SOARR downlink's: 223 bytes, a secondary header with the
+callsign, an FECF, no OCF.
 
 ## Pipeline position
 
@@ -38,11 +40,11 @@ burst.
 | `scid` | int | `0` | Spacecraft ID, 10 bits (0–1023), used when the metadata carries none; otherwise `ValueError`. |
 | `vcid` | int | `0` | Virtual Channel ID, 3 bits (0–7), used when the metadata carries none; otherwise `ValueError`. |
 | `frame_length` | int | `223` | The fixed frame length in bytes (4.1.1.2). 223 × interleaving depth fills Reed-Solomon (255,223) codewords; a shorter frame gives a shortened codeblock. At most 2048, and at least one byte more than the headers, OCF and FECF together; otherwise `ValueError`. |
-| `secondary_header` | bool | `False` | Adds a Transfer Frame Secondary Header (4.1.3) and sets its flag. |
-| `secondary_header_data` | str | `"00"` | Its data field in hexadecimal, 1–63 bytes, used when the metadata carries none; only with `secondary_header`. Otherwise `ValueError`. GRC shows it only while the secondary header is enabled. |
-| `ocf` | bool | `False` | Adds a 4-byte Operational Control Field (4.1.5) and sets its flag. |
+| `secondary_header` | bool | `True` | Adds a Transfer Frame Secondary Header (4.1.3) and sets its flag. |
+| `secondary_header_data` | str | `"4E3043414C4C"` | Its data field in hexadecimal, 1–63 bytes: for SOARR the callsign in ASCII, which every frame must carry. The default is the placeholder `N0CALL`; set the real callsign before transmitting. It is used when the metadata carries none; only with `secondary_header`. Otherwise `ValueError`. GRC shows it only while the secondary header is enabled. |
+| `ocf` | bool | `False` | Adds a 4-byte Operational Control Field (4.1.5) and sets its flag. SOARR doesn't use it: without COP-1 there is no CLCW to carry. |
 | `ocf_value` | int | `0` | Its content (e.g. a CLCW), 0–`0xFFFFFFFF`, used when the metadata carries none; only with `ocf`. Otherwise `ValueError`. GRC shows it only while the OCF is enabled. |
-| `fecf` | bool | `False` | Adds the 2-byte FECF (4.1.6): CRC-16/CCITT-FALSE over the whole frame before it, the same CRC as the TC FECF (`fecf.fecf_crc`). With `sdls_service` the block only leaves room for it: `digital.crc_append` adds it after SDLS. |
+| `fecf` | bool | `True` | Adds the 2-byte FECF (4.1.6): CRC-16/CCITT-FALSE over the whole frame before it, the same CRC as the TC FECF (`fecf.fecf_crc`). With `sdls_service` the block only leaves room for it: `digital.crc_append` adds it after SDLS. |
 | `sdls_service` | str | `""` | `""` = no SDLS. `"none"`, `"authentication"`, `"authenticated_encryption"`: leave room for what [sdls_apply](sdls_apply.md) adds (2 or 22 bytes), so the secured frame has `frame_length` bytes. Must be the service of the SPI the frames are sent with, since the Key Database comes after this block. Any other value, or one together with `ocf`, raises `ValueError`. |
 
 ## Behavior / edge cases / current error handling
@@ -117,8 +119,8 @@ the one-byte Encapsulation Idle Packet.
 
 ## Test coverage
 
-- `python/soarr/tm/qa_tm_frame_encoder.py` — 15 test methods
-  (`test_001`–`test_015`): the primary header fields decoded bit by bit
+- `python/soarr/tm/qa_tm_frame_encoder.py` — 16 test methods
+  (`test_001`–`test_016`): the primary header fields decoded bit by bit
   (`test_001`), a short packet in one idle-filled frame (`test_002`),
   splitting with the First Header Pointer and `burst_more` per frame
   (`test_003`), an exact fit without fill (`test_004`), the frame counts
@@ -136,4 +138,5 @@ the one-byte Encapsulation Idle Packet.
   Packet as long as its length field accepted, every other payload —
   idle packets and a length of length `00` with data included — dropped
   without using counts (`test_014`), and the room left for SDLS and FECF with
-  every service (`test_015`).
+  every service (`test_015`), and the default frame, byte for byte
+  (`test_016`).

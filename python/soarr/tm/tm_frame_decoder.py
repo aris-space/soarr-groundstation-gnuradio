@@ -58,12 +58,13 @@ class tm_frame_decoder(gr.basic_block):
     in progress, as does a First Header Pointer contradicting its length.
     """
 
-    def __init__(self, fecf: bool = False, scid_filter_enable: bool = False, scid: int = 0x0,
+    def __init__(self, fecf: bool = True, scid_filter_enable: bool = False, scid: int = 0x0,
                  vcid_filter_enable: bool = False, vcid: int = 0x0):
         """
         Args:
             fecf (bool): frames end with a 2-byte FECF (CRC-16), checked and
-                removed; must match the TX setting.
+                removed; must match the TX setting. False with SDLS, where
+                digital.crc_check has removed it before SDLS Process.
             scid_filter_enable (bool): keep only frames of scid.
             scid (int): Spacecraft ID (10 bits) to keep, with the filter.
             vcid_filter_enable (bool): keep only frames of vcid.

@@ -45,7 +45,7 @@ them back.
 
 | Name | Type | Default | Notes |
 |---|---|---|---|
-| `fecf` | bool | `False` | Frames end with a 2-byte FECF. It is checked (CRC-16/CCITT-FALSE, `fecf.fecf_crc`, as on TX) and removed before the data field is read. Must match the TX setting: the frame doesn't signal whether it has a FECF. |
+| `fecf` | bool | `True` | Frames end with a 2-byte FECF. It is checked (CRC-16/CCITT-FALSE, `fecf.fecf_crc`, as on TX) and removed before the data field is read. Must match the TX setting: the frame doesn't signal whether it has a FECF. `False` with SDLS, where `digital.crc_check` has checked and removed it before SDLS Process. |
 | `scid_filter_enable`, `scid` | bool, int | `False`, `0` | Keep only frames of this SCID. `scid` outside 10 bits (0–1023) raises `ValueError`. GRC shows `scid` only while the filter is enabled. |
 | `vcid_filter_enable`, `vcid` | bool, int | `False`, `0` | Keep only frames of this VCID. `vcid` outside 3 bits (0–7) raises `ValueError`. GRC shows `vcid` only while the filter is enabled. |
 
@@ -149,7 +149,7 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/tm/qa_tm_frame_decoder.py` — test methods `test_001`–`test_014`:
+- `python/soarr/tm/qa_tm_frame_decoder.py` — test methods `test_001`–`test_015`:
   a short packet in one idle-filled frame with its metadata (`test_001`),
   several packets in one frame (`test_002`), a packet split across frames,
   with an exact fit and with fill, from `tm_frame_encoder` (`test_003`),
@@ -168,4 +168,5 @@ None currently.
   wrong versions, sync flag `1` and an unknown packet version dropped
   (`test_013`), and the round trip `tm_frame_encoder` → `encode_rs` →
   `decode_rs` → this block → `encapsulation_parser` returning the
-  original payload (`test_014`, skipped without gr-satellites).
+  original payload (`test_014`, skipped without gr-satellites), and the
+  encoder and this block with their defaults (`test_015`).
