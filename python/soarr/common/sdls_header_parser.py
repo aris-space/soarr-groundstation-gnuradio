@@ -63,10 +63,7 @@ class sdls_header_parser(gr.basic_block):
             if len(frame) < start + SPI_BYTES:
                 raise ValueError(f"{len(frame)} bytes hold no security header")
             spi = pmt.from_long(int.from_bytes(frame[start:start + SPI_BYTES], "big"))
-            if self.frame_type == sdls_frame.TC:
-                scid, vcid = ((frame[0] & 0x03) << 8) | frame[1], frame[2] >> 2
-            else:
-                scid, vcid = ((frame[0] & 0x3F) << 4) | (frame[1] >> 4), (frame[1] >> 1) & 0b111
+            scid, vcid = sdls_frame.channel_ids(frame, self.frame_type)
 
             fields = pmt.dict_add(pmt.make_dict(), pmt.intern("spi"), spi)
             fields = pmt.dict_add(fields, pmt.intern("security_param_index"), spi)

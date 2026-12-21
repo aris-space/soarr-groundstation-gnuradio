@@ -22,6 +22,11 @@ class sdls_authentication_verify(gr.basic_block):
     dropped: its data, headers, SPI or counter were changed, or the key is
     another one. The counter of a verified frame goes into the metadata.
 
+    A frame whose counter isn't higher than the last one accepted for its
+    spacecraft and SPI is dropped too: a recorded frame sent again has a
+    valid MAC (355.0-B-2 4.2.4.4 f-j). The last counters are kept in memory
+    only, so after a restart the first frame of each SPI sets them.
+
     A frame with the service "none" has no MAC and passes through: anyone
     can have sent it. `sdls_service` stays in the metadata to tell.
     """
@@ -37,6 +42,7 @@ class sdls_authentication_verify(gr.basic_block):
         gr.basic_block.__init__(self, name="SDLS MAC Verifier", in_sig=None, out_sig=None)
 
         self.frame_type = sdls_frame.check_frame_type(frame_type)
+        self._last = {}  # (SCID, SPI) -> the last counter accepted
 
         self.message_port_register_in(pmt.intern("in"))
         self.message_port_register_out(pmt.intern("out"))
@@ -60,6 +66,7 @@ class sdls_authentication_verify(gr.basic_block):
             - the frame is too short for its headers, the security header and a MAC (error - same)
             - sdls_service or a needed auth_key is absent or invalid (error - same)
             - the MAC doesn't match (error - same; the frame passed its FECF, so this is a wrong key or a forged frame)
+            - the counter isn't higher than the last one accepted for the frame's SCID and SPI (error - same; a replayed frame, or one that arrives out of order)
             - verifying or publishing fails (error - same)
         """
         try:
@@ -76,8 +83,13 @@ class sdls_authentication_verify(gr.basic_block):
                     mac.verify(tag)
                 except ValueError:
                     raise ValueError("the MAC doesn't match") from None
-                counter = frame[start + SPI_BYTES:start + sdls_frame.security_header_bytes(service)]
-                meta = sdls_frame.set_counter(meta, int.from_bytes(counter, "big"))
+                counter = int.from_bytes(frame[start + SPI_BYTES:start + sdls_frame.security_header_bytes(service)], "big")
+                association = (sdls_frame.channel_ids(frame, self.frame_type)[0], frame[start:start + SPI_BYTES])
+                last = self._last.get(association)
+                if last is not None and counter <= last:
+                    raise ValueError(f"counter {counter} is not higher than the last one accepted, {last}: replayed")
+                self._last[association] = counter
+                meta = sdls_frame.set_counter(meta, counter)
             meta = pmt.dict_delete(meta, pmt.intern("auth_key"))
             self.message_port_pub(pmt.intern("out"), sdls_frame.pack(meta, frame))
         except Exception as exc:

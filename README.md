@@ -239,8 +239,9 @@ encrypt/decrypt, authenticate/verify round trips.
 ## Known issues
 
 - `db_client`'s dummy and YAML modes don't persist SDLS counters across
-  restarts. Keeping counters unique over time is the job of the
-  external key database that `db_client` will connect to.
+  restarts, and neither does the receivers' replay check. Keeping counters
+  unique over time is the job of the external key database that
+  `db_client` will connect to.
 
 Open bugs, design questions, and test-coverage gaps are tracked as
 [GitHub issues](https://github.com/aris-space/soarr-groundstation-gnuradio/issues).

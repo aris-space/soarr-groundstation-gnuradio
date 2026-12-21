@@ -36,6 +36,14 @@ exception is the master channel frame count of a TM frame (see
 [sdls_apply.md](sdls_apply.md)). The comparison is pycryptodome's
 `CMAC.verify`, which takes the same time wherever the first difference is.
 
+**Replay check** (4.2.4.4 f–j): after the MAC, the frame's counter must be
+higher than the last one accepted for its spacecraft and SPI, both read from
+the frame itself, which the MAC covers. A recorded frame sent again, or one
+that arrives after a later one, is dropped. The last counter is updated only
+for a frame that passed both checks, so a forged frame can't move it. Gaps
+are fine: frames get lost. The optional window of 4.2.4.4 h is not used, so
+a frame far ahead is accepted too.
+
 A frame with the service `none` has no MAC. It passes through unverified,
 and without a counter in its metadata; `sdls_service` stays there to tell.
 
@@ -48,13 +56,15 @@ the log.
 
 ## CCSDS reference
 
-CCSDS 355.0-B-2: 4.2.4.4 a–e (authentication operations on reception).
+CCSDS 355.0-B-2: 4.2.4.4 a–e (authentication operations on reception) and
+f–j (sequence number check).
 
 ## Known issues / TODOs
 
-- **No replay protection.** A recorded frame sent again has a valid MAC and
-  is accepted; 355.0-B-2 4.2.4.4 f–j, comparing the counter with the last
-  accepted one, is not implemented.
+- **The last counters are lost on a restart.** They live in memory, so after
+  a restart the first frame of each SPI is accepted whatever its counter,
+  and a recorded older frame could get through then. Keeping them belongs
+  to the station's database, as the TX counters do.
 - **An SPI is accepted on any virtual channel.** 355.0-B-2 4.2.4.3 wants
   the SPI checked against the channel. Without that, a forged frame that
   carries the SPI of a `none` entry passes unverified, a telecommand
@@ -66,5 +76,8 @@ CCSDS 355.0-B-2: 4.2.4.4 a–e (authentication operations on reception).
 `python/soarr/common/qa_sdls_blocks.py` covers the six single SDLS blocks
 together, for TC and TM frames, against frames it builds by hand:
 the verified frame (`test_006`), every single byte changed in turn
-(`test_008`), a wrong key (`test_009`), pass-through (`test_002`), and
-truncated or malformed input (`test_011`–`test_015`).
+(`test_008`), a wrong key (`test_009`), pass-through (`test_002`),
+truncated or malformed input (`test_011`–`test_015`), replayed and old
+frames per security association, a forged frame not moving the last
+counter (`test_017`), and frames without a counter not checked
+(`test_018`).

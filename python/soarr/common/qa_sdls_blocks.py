@@ -39,15 +39,15 @@ TM_HEADER = bytes.fromhex("155407089800") + bytes([6]) + b"HB9XYZ"  # SCID 0x155
 HEADERS = {"tc": (TC_HEADER, TC_SECURED), "tm": (TM_HEADER, TM_HEADER)}
 
 
-def secured(frame_type, service=BOTH):
+def secured(frame_type, service=BOTH, counter=COUNTER, spi=SPI):
     """The secured frame, without FECF."""
     header = HEADERS[frame_type][1]
     if service == NONE:
-        return (TC_SPI_ONLY if frame_type == "tc" else header) + SPI.to_bytes(2, "big") + DATA
+        return (TC_SPI_ONLY if frame_type == "tc" else header) + spi.to_bytes(2, "big") + DATA
     data = DATA
     if service == BOTH:
-        data = AES.new(CRYPT_KEY, AES.MODE_CTR, nonce=NONCE + COUNTER.to_bytes(4, "big"), initial_value=0).encrypt(DATA)
-    frame = header + SPI.to_bytes(2, "big") + COUNTER.to_bytes(4, "big") + data
+        data = AES.new(CRYPT_KEY, AES.MODE_CTR, nonce=NONCE + counter.to_bytes(4, "big"), initial_value=0).encrypt(DATA)
+    frame = header + spi.to_bytes(2, "big") + counter.to_bytes(4, "big") + data
     mac = CMAC.new(AUTH_KEY, ciphermod=AES)
     mac.update(frame if frame_type == "tc" else frame[:2] + b"\x00" + frame[3:])
     return frame + mac.digest()
@@ -210,6 +210,30 @@ class qa_sdls_blocks(gr_unittest.TestCase):
     def test_016_decryption_takes_the_counter_from_the_frame(self):
         meta = metadata(sdls_counter=pmt.from_uint64(COUNTER + 1))
         self.assertEqual(self._one(sdls_decryption(NONCE), pdu(secured("tc")[:-16], meta))[1], TC_SECURED + DATA)
+
+    # A frame is accepted only with a counter higher than the last one of
+    # its spacecraft and SPI; a frame whose MAC fails doesn't count.
+    def test_017_replayed_frames_are_dropped(self):
+        for frame_type in HEADERS:
+            block = sdls_authentication_verify(frame_type)
+
+            def accepted(counter, spi=SPI, frame=None):
+                return bool(call(block, pdu(frame or secured(frame_type, counter=counter, spi=spi))))
+
+            self.assertEqual([accepted(c) for c in (10, 10, 9, 12, 11, 13)], [True, False, False, True, False, True])
+            self.assertTrue(accepted(1, spi=SPI + 1))  # another security association
+            forged = bytearray(secured(frame_type, counter=1000))
+            forged[-1] ^= 1
+            self.assertFalse(accepted(None, frame=bytes(forged)))
+            self.assertTrue(accepted(14))  # the forged frame didn't move the last counter
+            self.assertTrue(accepted(2**32 - 1))
+            self.assertFalse(accepted(2**32 - 1))
+
+    # The beacon has no counter, so its frames can't be checked.
+    def test_018_frames_without_counter_are_not_checked(self):
+        block = sdls_authentication_verify()
+        meta = metadata(sdls_service=pmt.intern(NONE), auth_key=pmt.PMT_NIL)
+        self.assertEqual(len(call(block, pdu(secured("tc", NONE), meta)) + call(block, pdu(secured("tc", NONE), meta))), 2)
 
     # Keys already under sdls are kept.
     def test_010_parser_keeps_other_sdls_keys(self):

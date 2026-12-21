@@ -121,6 +121,21 @@ def header_bytes(frame: bytes, frame_type: str) -> int:
     return length
 
 
+def channel_ids(frame: bytes, frame_type: str) -> tuple:
+    """
+    Args:
+        frame (bytes): a transfer frame, at least its primary header.
+        frame_type (str): "tc" or "tm".
+
+    Returns:
+        tuple[int, int]: the frame's (SCID, VCID), read from its primary
+            header (232.0-B-4 4.1.2, 132.0-B-3 4.1.2).
+    """
+    if frame_type == TC:
+        return ((frame[0] & 0x03) << 8) | frame[1], frame[2] >> 2
+    return ((frame[0] & 0x3F) << 4) | (frame[1] >> 4), (frame[1] >> 1) & 0b111
+
+
 def authentication_payload(frame: bytes, frame_type: str) -> bytes:
     """
     Args:
