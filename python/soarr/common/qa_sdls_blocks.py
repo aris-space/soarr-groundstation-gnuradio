@@ -31,10 +31,10 @@ DATA = bytes(range(100, 150))  # four AES blocks
 NONE, AUTHENTICATION, BOTH = SERVICES = ("none", "authentication", "authenticated_encryption")
 
 # Headers as they leave the frame encoders, and as they go out with SDLS.
-TC_HEADER = bytes.fromhex("2155483900C0")  # length field 6 + 50 + 2 - 1 = 0x39, segment header C0
-TC_SECURED = bytes.fromhex("2155484F00C0")  # + 22 = 0x4F
-TC_WITHOUT_MAC = bytes.fromhex("2155483F00C0")  # between sdls_header and sdls_authentication: + 6
-TC_SPI_ONLY = bytes.fromhex("2155483B00C0")  # + 2
+TC_HEADER = bytes.fromhex("2155083900C0")  # SCID 0x155, VCID 2, length field 6 + 50 + 2 - 1 = 0x39, segment header C0
+TC_SECURED = bytes.fromhex("2155084F00C0")  # + 22 = 0x4F
+TC_WITHOUT_MAC = bytes.fromhex("2155083F00C0")  # between sdls_header and sdls_authentication: + 6
+TC_SPI_ONLY = bytes.fromhex("2155083B00C0")  # + 2
 TM_HEADER = bytes.fromhex("155407089800") + bytes([6]) + b"HB9XYZ"  # SCID 0x155, VCID 2, counts 7 and 8, secondary header
 HEADERS = {"tc": (TC_HEADER, TC_SECURED), "tm": (TM_HEADER, TM_HEADER)}
 
@@ -60,7 +60,7 @@ def without_mac(frame_type, service=BOTH):
 
 
 def metadata(**replace):
-    values = dict(sdls_service=pmt.intern(BOTH), crypt_key=pmt.intern(CRYPT_KEY.hex()), auth_key=pmt.intern(AUTH_KEY.hex()),
+    values = dict(sdls_service=pmt.intern(BOTH), sa_vcid=pmt.from_long(2), crypt_key=pmt.intern(CRYPT_KEY.hex()), auth_key=pmt.intern(AUTH_KEY.hex()),
                   spi=pmt.from_long(SPI), sdls_counter=pmt.from_uint64(COUNTER), frame_id=pmt.from_long(7))
     values.update(replace)
     meta = pmt.make_dict()
@@ -157,7 +157,7 @@ class qa_sdls_blocks(gr_unittest.TestCase):
     # A frame that fits without SDLS but not with it: 1002 + 22 + 2 bytes.
     def test_005_tc_frame_too_long_with_sdls_is_dropped(self):
         length = 1002 + 2 - 1
-        header = TC_HEADER[:2] + bytes([0x48 | (length >> 8), length & 0xFF, 0, 0xC0])
+        header = TC_HEADER[:2] + bytes([0x08 | (length >> 8), length & 0xFF, 0, 0xC0])
         (with_header,) = call(sdls_header(), pdu(header + bytes(996)))
         self.assertEqual(call(sdls_authentication(), pdu(with_header[1])), [])
 
@@ -172,7 +172,7 @@ class qa_sdls_blocks(gr_unittest.TestCase):
                 fields = self._security_header(meta)
                 self.assertEqual(fields, {"spi": SPI, "security_param_index": SPI})
                 ids = [pmt.to_long(pmt.dict_ref(meta, pmt.intern(key), pmt.PMT_NIL)) for key in ("scid", "vcid")]
-                self.assertEqual(ids, [0x155, 0x12 if frame_type == "tc" else 2])
+                self.assertEqual(ids, [0x155, 2])
 
                 meta, frame = self._one(sdls_authentication_verify(frame_type), pdu(frame, meta))
                 self.assertEqual(frame, reference[:-16])
@@ -235,6 +235,16 @@ class qa_sdls_blocks(gr_unittest.TestCase):
         meta = metadata(sdls_service=pmt.intern(NONE), auth_key=pmt.PMT_NIL)
         self.assertEqual(len(call(block, pdu(secured("tc", NONE), meta)) + call(block, pdu(secured("tc", NONE), meta))), 2)
 
+    # A frame whose SPI belongs to another virtual channel is dropped on
+    # both sides; on RX also with the beacon's service, which has no MAC.
+    def test_019_spi_of_another_virtual_channel(self):
+        for frame_type in HEADERS:
+            other = metadata(sa_vcid=pmt.from_long(1))
+            self.assertEqual(call(sdls_header(frame_type), pdu(HEADERS[frame_type][0] + DATA, other)), [])
+            self.assertEqual(call(sdls_authentication_verify(frame_type), pdu(secured(frame_type), other)), [])
+            beacon = metadata(sa_vcid=pmt.from_long(1), sdls_service=pmt.intern(NONE), auth_key=pmt.PMT_NIL)
+            self.assertEqual(call(sdls_authentication_verify(frame_type), pdu(secured(frame_type, NONE), beacon)), [])
+
     # Keys already under sdls are kept.
     def test_010_parser_keeps_other_sdls_keys(self):
         sdls = pmt.dict_add(pmt.make_dict(), pmt.intern("note"), pmt.from_long(1))
@@ -267,7 +277,8 @@ class qa_sdls_blocks(gr_unittest.TestCase):
                            (sdls_authentication_verify(), "auth_key"), (sdls_decryption(), "crypt_key"),
                            (sdls_encryption(), "sdls_service"), (sdls_header(), "sdls_service"),
                            (sdls_authentication(), "sdls_service"), (sdls_authentication_verify(), "sdls_service"),
-                           (sdls_decryption(), "sdls_service")):
+                           (sdls_decryption(), "sdls_service"), (sdls_header(), "sa_vcid"),
+                           (sdls_authentication_verify(), "sa_vcid")):
             for value in (None, pmt.PMT_NIL, pmt.intern("xy"), pmt.from_uint64(2**32)):
                 self.assertEqual(call(block, pdu(frame, metadata(**{key: value}))), [], f"{type(block).__name__} {key}")
 

@@ -32,7 +32,7 @@ outputs:
   optional: 0
 
 documentation: |-
-  SDLS ProcessSecurity (CCSDS 355.0-B-2), the receiving end, in one block: SDLS MAC Verifier, then SDLS Decryption, which also removes the security header. A frame whose MAC fails, or which repeats an earlier counter, is dropped.
+  SDLS ProcessSecurity (CCSDS 355.0-B-2), the receiving end, in one block: SDLS MAC Verifier, then SDLS Decryption, which also removes the security header. A frame whose MAC fails, which repeats an earlier counter, or whose SPI belongs to another virtual channel, is dropped.
 
   What it does to a frame follows the service of its SPI, which Key Database (RX) puts into the metadata, so beacon and authenticated frames can arrive mixed. A frame with the service none is not authenticated: check sdls_service in the metadata before trusting it. Nonce must match the sender's.
 

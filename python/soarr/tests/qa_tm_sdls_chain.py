@@ -22,7 +22,7 @@ from gnuradio.soarr.common.fecf import FECF_CRC
 
 SCID = 0x155
 DB = dict(db_type=1, yaml_path=str(Path(__file__).resolve().parents[3] / "examples" / "db_client_example.yaml"))
-SERVICES = {1: "none", 2: "authentication", 4: "authenticated_encryption"}  # of the example database's SPIs
+SERVICES = {1: "none", 2: "authentication", 4: "authenticated_encryption"}  # of the example database's SPIs, VCID = SPI
 PAYLOAD = bytes(range(256)) * 2  # three frames
 CRC = [FECF_CRC[key] for key in ("num_bits", "poly", "initial_value", "final_xor", "input_reflected", "result_reflected",
                                  "swap_endianness")]
@@ -56,7 +56,7 @@ class qa_tm_sdls_chain(gr_unittest.TestCase):
         payloads that come out, and the frames that went over the link."""
         source, link, sink = data_creator(data=PAYLOAD, scid=SCID, spi=spi), _link(flip_at), blocks.message_debug()
         chain = [(source, "out"), (encapsulation_header(), "in", "out"),
-                 (tm_frame_encoder(scid=SCID, vcid=2, sdls_service=SERVICES[spi]), "in", "out"),
+                 (tm_frame_encoder(scid=SCID, vcid=spi, sdls_service=SERVICES[spi]), "in", "out"),
                  (key_database(role="tx", **DB), "in", "out"), (sdls_apply(frame_type="tm"), "in", "out"),
                  (digital.crc_append(*CRC, 0), "in", "out"), (link, "in", "out"), (digital.crc_check(*CRC, True, 0), "in", "ok"),
                  (sdls_header_parser("tm"), "in", "out"), (key_database(role="rx", **DB), "in", "out"),

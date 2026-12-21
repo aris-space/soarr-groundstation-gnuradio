@@ -25,7 +25,7 @@ outputs:
   optional: 0
 
 documentation: |-
-  Verifies and removes the AES-CMAC appended by SDLS MAC Adder (CCSDS 355.0-B-2 SDLS). A frame with a wrong MAC is dropped: its data or one of its headers was changed, or the key is another one. A frame whose counter isn't higher than the last one accepted for its spacecraft and SPI is dropped as replayed; the last counters are kept until the flowgraph stops. A frame whose service (from Key Database) is none has no MAC and passes through unauthenticated.
+  Verifies and removes the AES-CMAC appended by SDLS MAC Adder (CCSDS 355.0-B-2 SDLS). A frame with a wrong MAC is dropped: its data or one of its headers was changed, or the key is another one. A frame on another virtual channel than its SPI's (the VCID from Key Database) is dropped, whatever the service. A frame whose counter isn't higher than the last one accepted for its spacecraft and SPI is dropped as replayed; the last counters are kept until the flowgraph stops. A frame whose service (from Key Database) is none has no MAC and passes through unauthenticated.
 
   Ports:
   - in: received transfer frame without FECF, with auth_key in the metadata, from Key Database (RX).

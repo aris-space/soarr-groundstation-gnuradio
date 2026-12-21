@@ -22,6 +22,10 @@ class sdls_authentication_verify(gr.basic_block):
     dropped: its data, headers, SPI or counter were changed, or the key is
     another one. The counter of a verified frame goes into the metadata.
 
+    The frame's SPI must belong to its virtual channel (355.0-B-2 4.2.4.3),
+    whatever the service: otherwise a forged frame could pick the SPI of
+    the unauthenticated beacon on any channel.
+
     A frame whose counter isn't higher than the last one accepted for its
     spacecraft and SPI is dropped too: a recorded frame sent again has a
     valid MAC (355.0-B-2 4.2.4.4 f-j). The last counters are kept in memory
@@ -52,8 +56,8 @@ class sdls_authentication_verify(gr.basic_block):
         """
         Args:
             msg (pmt_pair): PDU with a received transfer frame, FECF
-                removed, and `sdls_service` and, unless that is "none",
-                `auth_key` in the metadata.
+                removed, and `sdls_service`, `sa_vcid` and, unless the
+                service is "none", `auth_key` in the metadata.
 
         Publishes:
             "out" (pmt_pair): the frame without its MAC, and the metadata
@@ -64,7 +68,8 @@ class sdls_authentication_verify(gr.basic_block):
         Drops when:
             - msg is not a PDU with a dict and a u8vector (error - the frame was checked and parsed before, not raw RF noise)
             - the frame is too short for its headers, the security header and a MAC (error - same)
-            - sdls_service or a needed auth_key is absent or invalid (error - same)
+            - sdls_service, sa_vcid or a needed auth_key is absent or invalid (error - same)
+            - the frame is on another virtual channel than its SPI's (error - same; a misrouted or forged frame)
             - the MAC doesn't match (error - same; the frame passed its FECF, so this is a wrong key or a forged frame)
             - the counter isn't higher than the last one accepted for the frame's SCID and SPI (error - same; a replayed frame, or one that arrives out of order)
             - verifying or publishing fails (error - same)
@@ -72,6 +77,7 @@ class sdls_authentication_verify(gr.basic_block):
         try:
             meta, frame = sdls_frame.unpack(msg)
             service = sdls_frame.read_service(meta)
+            sdls_frame.check_channel(meta, frame, self.frame_type)
             if service != SERVICE_NONE:
                 start = sdls_frame.header_bytes(frame, self.frame_type)
                 if len(frame) < start + sdls_frame.added_bytes(service):

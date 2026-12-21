@@ -18,7 +18,7 @@ sdls_header.out → sdls_authentication.in
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `in` | input | PDU: `(metadata_dict . u8vector)`, a transfer frame without FECF; metadata with `sdls_service` (symbol), `spi` (0–65535) and, unless the service is `none`, `sdls_counter` (0 to 2³²−1), integers at the top level or under `sdls.security_header`, where `inject_db` puts them. | `pmt.cons({sdls_service: authentication, spi: 1, sdls_counter: 7}, u8vector(header ‖ data))` |
+| `in` | input | PDU: `(metadata_dict . u8vector)`, a transfer frame without FECF; metadata with `sdls_service` (symbol), `sa_vcid` (int), `spi` (0–65535) and, unless the service is `none`, `sdls_counter` (0 to 2³²−1), integers at the top level or under `sdls.security_header`, where `inject_db` puts them. | `pmt.cons({sdls_service: authentication, spi: 1, sdls_counter: 7}, u8vector(header ‖ data))` |
 | `out` | output | The frame with its security header; the metadata is unchanged. | `pmt.cons({sdls_service: authentication, spi: 1, sdls_counter: 7}, u8vector(header ‖ 00 01 00 00 00 07 ‖ data))` |
 
 ## Parameters
@@ -28,6 +28,11 @@ sdls_header.out → sdls_authentication.in
 | `frame_type` | str | `"tc"` | `"tc"` or `"tm"`: where the frame's own headers end (see [sdls_apply.md](sdls_apply.md)). Anything else raises `ValueError`. |
 
 ## Behavior / edge cases / current error handling
+
+The frame's VCID must be the one of its security association (`sa_vcid`,
+from the Key Database), the same check as on reception
+([sdls_authentication_verify.md](sdls_authentication_verify.md)): a frame
+that would be dropped there isn't sent.
 
 A TC frame's length field is raised by the 6 (or 2) bytes; a frame that would
 exceed 1024 bytes is dropped. Both fields are big-endian.
@@ -59,5 +64,6 @@ None currently.
 together, for TC and TM frames, against frames it builds by hand:
 this block's output (`test_001`; the SPI alone in
 `qa_sdls_apply_process.py`), fields read from the nested metadata
-(`test_004`), a TC frame too long with SDLS (`test_005`), and malformed
-input (`test_011`, `test_013`–`test_015`).
+(`test_004`), a TC frame too long with SDLS (`test_005`), malformed
+input (`test_011`, `test_013`–`test_015`), and a frame on another
+channel than its SPI's (`test_019`).

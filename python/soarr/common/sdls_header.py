@@ -42,9 +42,10 @@ class sdls_header(gr.basic_block):
         """
         Args:
             msg (pmt_pair): PDU with a transfer frame without FECF, and
-                `sdls_service`, `spi` (int) and, unless the service is
-                "none", `sdls_counter` (int) in the metadata, the last two
-                at the top level or under `sdls.security_header`.
+                `sdls_service`, `sa_vcid`, `spi` (int) and, unless the
+                service is "none", `sdls_counter` (int) in the metadata,
+                spi and sdls_counter at the top level or under
+                `sdls.security_header`.
 
         Publishes:
             "out" (pmt_pair): the frame with the security header inserted,
@@ -53,12 +54,14 @@ class sdls_header(gr.basic_block):
         Drops when:
             - msg is not a PDU with a dict and a u8vector (error - malformed input at the TX boundary, not raw RF noise)
             - the frame is shorter than its headers, or a TC frame gets too long (error - same)
-            - sdls_service, spi or a needed sdls_counter is absent or invalid (error - same)
+            - sdls_service, sa_vcid, spi or a needed sdls_counter is absent or invalid (error - same)
+            - the frame is on another virtual channel than its SPI's (error - same; the flowgraph's VCID and the Key Database disagree)
             - building or publishing fails (error - same)
         """
         try:
             meta, frame = sdls_frame.unpack(msg)
             start = sdls_frame.header_bytes(frame, self.frame_type)
+            sdls_frame.check_channel(meta, frame, self.frame_type)
             header = sdls_frame.read_field(meta, "spi", SPI_MAX).to_bytes(SPI_BYTES, "big")
             if sdls_frame.read_service(meta) != SERVICE_NONE:
                 header += sdls_frame.read_counter(meta).to_bytes(SDLS_COUNTER_BYTES, "big")

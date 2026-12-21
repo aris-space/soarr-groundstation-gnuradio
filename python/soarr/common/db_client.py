@@ -13,7 +13,7 @@ import pmt
 # (sdls_header), so its range is the shared SDLS counter width.
 from .sdls_constants import (SDLS_COUNTER_MAX, SERVICE_AUTHENTICATED_ENCRYPTION, SERVICE_AUTHENTICATION, SERVICE_NONE,
                              SERVICES)
-from .sdls_frame import SERVICE_KEY
+from .sdls_frame import SA_VCID_KEY, SERVICE_KEY
 
 try:
     import yaml
@@ -521,8 +521,9 @@ class db_client(gr.basic_block):
 
         Publishes:
             "db_callback" (pmt_pair): metadata with the query's
-                `scid`/`spi` echoed back, plus the looked-up `vcid`,
-                `sdls_service` (symbol), `crypt_key`/`auth_key` - `PMT_NIL`
+                `scid`/`spi` echoed back, plus the looked-up `vcid` (also
+                as `sa_vcid`, which the SDLS blocks check the frame
+                against), `sdls_service` (symbol), `crypt_key`/`auth_key` - `PMT_NIL`
                 if the service doesn't need that key or it is inactive -
                 and, for a TX lookup with a service other than "none",
                 `sdls_counter`, and the query's `db_request_id` if it has
@@ -581,6 +582,7 @@ class db_client(gr.basic_block):
             response_meta = pmt.dict_add(response_meta, pmt.intern("spi"), pmt.from_long(int(entry.get("SPI", 0))))
             response_meta = pmt.dict_add(response_meta, pmt.intern("vcid"), pmt.from_long(int(entry.get("VCID", 0))))
             response_meta = pmt.dict_add(response_meta, pmt.intern(SERVICE_KEY), pmt.intern(service))
+            response_meta = pmt.dict_add(response_meta, pmt.intern(SA_VCID_KEY), pmt.from_long(int(entry.get("VCID", 0))))
             for key_name, state_name in (("crypt_key", "enc"), ("auth_key", "auth")):
                 if service not in KEY_SERVICES[key_name]:
                     key = pmt.PMT_NIL

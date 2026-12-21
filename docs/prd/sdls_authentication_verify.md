@@ -19,7 +19,7 @@ TX counterpart: [sdls_authentication](sdls_authentication.md).
 
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
-| `in` | input | PDU: `(metadata_dict . u8vector)`, a received transfer frame without FECF; metadata with `sdls_service` (symbol) and, unless it is `none`, `auth_key` (symbol of hex digits or u8vector, 32 bytes). | `pmt.cons({sdls_service: authentication, auth_key: "FFEE…"}, u8vector(frame ‖ MAC))` |
+| `in` | input | PDU: `(metadata_dict . u8vector)`, a received transfer frame without FECF; metadata with `sdls_service` (symbol), `sa_vcid` (int) and, unless the service is `none`, `auth_key` (symbol of hex digits or u8vector, 32 bytes). | `pmt.cons({sdls_service: authentication, sa_vcid: 2, auth_key: "FFEE…"}, u8vector(frame ‖ MAC))` |
 | `out` | output | The verified frame without the MAC; `auth_key` is removed from the metadata, and the frame's counter is added as `sdls.security_header.sdls_counter` (uint64, since a PMT long is 32 bits signed on Windows). | `pmt.cons({sdls_service: authentication, sdls: {security_header: {sdls_counter: 7, …}}}, u8vector(frame))` |
 
 ## Parameters
@@ -35,6 +35,12 @@ byte — data, SPI, counter, SCID, VCID, length — makes it fail. The one
 exception is the master channel frame count of a TM frame (see
 [sdls_apply.md](sdls_apply.md)). The comparison is pycryptodome's
 `CMAC.verify`, which takes the same time wherever the first difference is.
+
+**Channel check** (4.2.4.3): first, the frame's VCID must be the one of its
+security association, which the Key Database gives as `sa_vcid`; SOARR has
+one SA per virtual channel (5.2 c). This applies to every service, so a
+forged frame can't take the beacon's SPI, which has no MAC, on another
+channel.
 
 **Replay check** (4.2.4.4 f–j): after the MAC, the frame's counter must be
 higher than the last one accepted for its spacecraft and SPI, both read from
@@ -56,8 +62,9 @@ the log.
 
 ## CCSDS reference
 
-CCSDS 355.0-B-2: 4.2.4.4 a–e (authentication operations on reception) and
-f–j (sequence number check).
+CCSDS 355.0-B-2: 4.2.4.3 (the SA must belong to the virtual channel),
+4.2.4.4 a–e (authentication operations on reception) and f–j (sequence
+number check).
 
 ## Known issues / TODOs
 
@@ -65,11 +72,10 @@ f–j (sequence number check).
   a restart the first frame of each SPI is accepted whatever its counter,
   and a recorded older frame could get through then. Keeping them belongs
   to the station's database, as the TX counters do.
-- **An SPI is accepted on any virtual channel.** 355.0-B-2 4.2.4.3 wants
-  the SPI checked against the channel. Without that, a forged frame that
-  carries the SPI of a `none` entry passes unverified, a telecommand
-  included. Until it is checked, give a TC receiver a database without
-  `none` entries.
+- **A frame on the beacon's channel is not authenticated.** Anyone can send
+  one; whoever uses the output must check `sdls_service`. The database
+  doesn't tell TC from TM entries, so a TC receiver accepts such a frame
+  too.
 
 ## Test coverage
 
@@ -79,5 +85,6 @@ the verified frame (`test_006`), every single byte changed in turn
 (`test_008`), a wrong key (`test_009`), pass-through (`test_002`),
 truncated or malformed input (`test_011`–`test_015`), replayed and old
 frames per security association, a forged frame not moving the last
-counter (`test_017`), and frames without a counter not checked
-(`test_018`).
+counter (`test_017`), frames without a counter not checked
+(`test_018`), and a frame on another channel than its SPI's dropped, the
+beacon's included (`test_019`).

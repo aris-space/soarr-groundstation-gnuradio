@@ -12,7 +12,7 @@ from collections import OrderedDict
 from gnuradio import gr
 import pmt
 
-from .sdls_frame import SERVICE_KEY
+from .sdls_frame import SA_VCID_KEY, SERVICE_KEY
 
 NULLABLE_TYPES = frozenset({"int_or_nil", "secret_or_nil"})
 
@@ -232,10 +232,11 @@ class inject_db(gr.basic_block):
             secondary (pmt_dict): metadata dict to merge keys from - only
                 keys genuinely absent from primary (top level and, where
                 applicable, the nested path) are merged in, except
-                `sdls_service`, and the SDLS counter with role "tx": they
+                `sdls_service`, `sa_vcid`, and the SDLS counter with role
+                "tx": they
                 always replace primary's (a top-level copy of the counter
-                in primary is removed). What a frame's SPI does is the
-                database's decision alone.
+                in primary is removed). What a frame's SPI does, and
+                on which channel, is the database's decision alone.
 
         Returns:
             pmt_dict: primary, with secondary's absent keys merged into
@@ -255,7 +256,7 @@ class inject_db(gr.basic_block):
             key = pmt.car(item)
             value = pmt.cdr(item)
             key_str = pmt.symbol_to_string(key) if pmt.is_symbol(key) else None
-            if key_str == SERVICE_KEY or (key_str == COUNTER_KEY and self.role == "tx"):
+            if key_str in (SERVICE_KEY, SA_VCID_KEY) or (key_str == COUNTER_KEY and self.role == "tx"):
                 # Drop a top-level copy from the request, which downstream
                 # blocks would read before the nested value set below.
                 if pmt.dict_has_key(merged, key):

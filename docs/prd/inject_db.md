@@ -92,9 +92,10 @@ key is genuinely absent everywhere** (checked via `_resolve_key`, which
 itself checks both the top level and the relevant nested path) — an
 existing top-level or nested value wins over the callback's.
 
-There are two exceptions. The SDLS service (`sdls_service`) always comes
-from the database: whether a frame is secured is not up to the PDU. The
-other is the SDLS counter (`COUNTER_KEY`, `sdls_counter`) in the
+There are two exceptions. The SDLS service (`sdls_service`) and the
+security association's virtual channel (`sa_vcid`) always come from the
+database: how a frame is secured, and on which channel, is not up to the
+PDU. The other is the SDLS counter (`COUNTER_KEY`, `sdls_counter`) in the
 TX role: the database's value is always written
 to the nested path, and a top-level copy in the `in` metadata is
 removed, so a frame source's fixed placeholder (e.g. `data_creator`'s,
@@ -195,6 +196,6 @@ None currently.
   paired with its request (`test_033`), and a failed publish leaving no
   pending request behind (`test_034`). A TM frame's metadata, without a
   TC header, looked up against a real `db_client` with
-  `role="rx"` and its own counter kept (`test_035`). The service taken
-  from the database over the request's, in both roles, and an answer
+  `role="rx"` and its own counter kept (`test_035`). The service and
+  `sa_vcid` taken from the database over the request's, in both roles, and an answer
   without a counter accepted (`test_036`).

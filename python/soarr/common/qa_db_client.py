@@ -71,6 +71,7 @@ class qa_db_client(gr_unittest.TestCase):
         self.assertEqual(self._meta_int(out_meta_1, "scid"), 0x155)
         self.assertEqual(self._meta_int(out_meta_1, "spi"), 1)
         self.assertEqual(self._meta_int(out_meta_1, "vcid"), 0x12)
+        self.assertEqual(self._meta_int(out_meta_1, "sa_vcid"), 0x12)
         self.assertEqual(self._meta_int(out_meta_1, "sdls_counter"), 0)
 
         crypt_key_1 = pmt.symbol_to_string(pmt.dict_ref(out_meta_1, pmt.intern("crypt_key"), pmt.PMT_NIL))

@@ -30,6 +30,7 @@ TM = "tm"
 FRAME_TYPES = (TC, TM)
 
 SERVICE_KEY = "sdls_service"  # metadata key
+SA_VCID_KEY = "sa_vcid"  # metadata key: the virtual channel of the frame's security association
 
 MAC_BYTES = 16
 KEY_BYTES = 32  # AES-256
@@ -134,6 +135,29 @@ def channel_ids(frame: bytes, frame_type: str) -> tuple:
     if frame_type == TC:
         return ((frame[0] & 0x03) << 8) | frame[1], frame[2] >> 2
     return ((frame[0] & 0x3F) << 4) | (frame[1] >> 4), (frame[1] >> 1) & 0b111
+
+
+def check_channel(meta, frame: bytes, frame_type: str) -> None:
+    """
+    Check that the frame's security association belongs to its virtual
+    channel (355.0-B-2 4.2.4.3; one SA per channel, 5.2 c).
+
+    Args:
+        meta (pmt_dict): PDU metadata with `sa_vcid` (int), the VCID of the
+            SA, which the Key Database puts there.
+        frame (bytes): the transfer frame.
+        frame_type (str): "tc" or "tm".
+
+    Raises:
+        ValueError: `sa_vcid` is absent or not an integer, or the frame is on
+            another virtual channel.
+    """
+    value = pmt.dict_ref(meta, pmt.intern(SA_VCID_KEY), pmt.PMT_NIL)
+    if not pmt.is_integer(value):
+        raise ValueError(f"{SA_VCID_KEY} is missing: no Key Database before this block?")
+    vcid = channel_ids(frame, frame_type)[1]
+    if vcid != pmt.to_long(value):
+        raise ValueError(f"the frame is on virtual channel {vcid}, but its SPI belongs to {pmt.to_long(value)}")
 
 
 def authentication_payload(frame: bytes, frame_type: str) -> bytes:

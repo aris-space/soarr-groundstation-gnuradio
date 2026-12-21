@@ -31,8 +31,8 @@ TM: digital.crc_check.ok → sdls_header_parser → key_database (role "rx") →
 ## Behavior / edge cases / current error handling
 
 The fields are read before anything is verified, so they only select the
-security association: a forged SPI makes the MAC fail, unless it is the SPI
-of an entry without one (see the known issues of
+security association: a forged SPI makes the MAC fail, or the channel check
+if it belongs to another virtual channel (see
 [sdls_authentication_verify.md](sdls_authentication_verify.md)). Other keys
 under `sdls` are kept.
 

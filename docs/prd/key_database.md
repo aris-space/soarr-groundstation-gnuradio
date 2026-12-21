@@ -29,7 +29,7 @@ below doesn't cover (e.g. custom dummy keys, or a separately placed store).
 | Port | Direction | PMT shape | Example |
 |---|---|---|---|
 | `in` | input | PDU as `inject_db` takes it: metadata with `scid`/`spi`, top level or nested (see [inject_db.md](inject_db.md)). | `pmt.cons({telecommand: {tc_header: {scid: 341, …}}, sdls: {security_header: {spi: 1}}}, u8vector(payload))` |
-| `out` | output | The same PDU with the entry's `sdls_service`, `crypt_key`/`auth_key` (`PMT_NIL` if the service doesn't use them) and `vcid` merged in, and on TX the store's SDLS counter, unless the service is `none`. | `pmt.cons({…, sdls_service: authenticated_encryption, crypt_key: "0011…", auth_key: "FFEE…"}, u8vector(payload))` |
+| `out` | output | The same PDU with the entry's `sdls_service`, `crypt_key`/`auth_key` (`PMT_NIL` if the service doesn't use them) and `vcid` merged in, the VCID also as `sa_vcid` for the SDLS blocks' channel check, and on TX the store's SDLS counter, unless the service is `none`. | `pmt.cons({…, sdls_service: authenticated_encryption, crypt_key: "0011…", auth_key: "FFEE…"}, u8vector(payload))` |
 
 ## Parameters
 

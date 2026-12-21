@@ -38,6 +38,7 @@ class qa_sdls_rx_chain(gr_unittest.TestCase):
         meta = pmt.car(msg)
         for key, value in dict(KEYS, sdls_service=service).items():
             meta = pmt.dict_add(meta, pmt.intern(key), pmt.intern(value))
+        meta = pmt.dict_add(meta, pmt.intern("sa_vcid"), pmt.from_long(4))
         return pmt.cons(meta, pmt.cdr(msg))
 
     def _transmit(self, payload, service):

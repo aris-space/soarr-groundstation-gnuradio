@@ -35,7 +35,7 @@ TM: sdls_header_parser → key_database (role "rx") → sdls_process → tm_fram
 
 Only wiring; every drop rule is the inner blocks' own. They are reachable
 as `verification` and `decryption`. A frame whose MAC fails never reaches
-decryption, nor does a replayed one (see
+decryption, nor does a replayed one or one on the wrong virtual channel (see
 [sdls_authentication_verify.md](sdls_authentication_verify.md)).
 
 The service comes with each frame's metadata, so one receiver handles
@@ -49,8 +49,7 @@ CCSDS 355.0-B-2: 4.2.4 (receiving procedures).
 
 ## Known issues / TODOs
 
-- No check yet that the SPI belongs to the frame's virtual channel, and the
-  replay check forgets its counters on a restart; see
+- The replay check forgets its counters on a restart; see
   [sdls_authentication_verify.md](sdls_authentication_verify.md).
 
 ## Test coverage
