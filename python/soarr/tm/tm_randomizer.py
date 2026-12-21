@@ -15,7 +15,7 @@ import pmt
 # CCSDS 131.0-B-5 section 10: the TM pseudo-random sequences, by LFSR
 # register length (as lfsr_scrambler's register_length on the TC side).
 LFSR_17 = 17  # h(x) = x^17 + x^14 + 1: the 131071-bit sequence, the current one
-LFSR_8 = 8    # h(x) = x^8 + x^7 + x^5 + x^3 + 1: the 255-bit sequence, legacy (10.4.2)
+LFSR_8 = 8    # h(x) = x^8 + x^7 + x^5 + x^3 + 1: the 255-bit sequence, legacy (10.4.2), SOARR's
 
 # Per register length: exponents of h(x) below its degree, and the start
 # state as written in 10.4.3 - its bits, read right to left, are the first
@@ -60,15 +60,16 @@ class tm_randomizer(gr.basic_block):
     the ASM, before decoding). The ASM itself is never randomized.
     """
 
-    def __init__(self, register_length: int = LFSR_17, length_check: bool = False,
+    def __init__(self, register_length: int = LFSR_8, length_check: bool = False,
                  codeblock_length: int = 255):
         """
         Args:
-            register_length (int): 17 - the 17-bit LFSR, h(x) = x^17 +
-                x^14 + 1, a 131071-bit sequence (default, the current
-                standard); or 8 - the 8-bit LFSR, h(x) = x^8 + x^7 + x^5 +
-                x^3 + 1, a 255-bit sequence, legacy, for backward
-                compatibility. The start state follows from it (10.4.3).
+            register_length (int): 8 - the 8-bit LFSR, h(x) = x^8 + x^7 +
+                x^5 + x^3 + 1, a 255-bit sequence, legacy (default: the
+                SOARR downlink uses it, since gr-satellites supports only
+                this one); or 17 - the 17-bit LFSR, h(x) = x^17 + x^14 + 1,
+                a 131071-bit sequence, the current standard. The start
+                state follows from it (10.4.3).
             length_check (bool): if True, drop PDUs that aren't
                 codeblock_length bytes long.
             codeblock_length (int): the expected length in bytes, e.g.

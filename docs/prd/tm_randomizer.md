@@ -33,7 +33,7 @@ The ASM is neither randomized nor derandomized (10.3.4).
 
 | Name | Type | Default | Notes |
 |---|---|---|---|
-| `register_length` | int | `17` | The LFSR, named as `lfsr_scrambler`'s `register_length` on TC. `17` — the **17-bit LFSR**, h(x) = x^17 + x^14 + 1, start state `11000111000111000`, a 131071-bit sequence (10.4.1, 10.4.3); `8` — the **8-bit LFSR (legacy)**, h(x) = x^8 + x^7 + x^5 + x^3 + 1, start state all ones, a 255-bit sequence, for backward compatibility with legacy systems (10.4.2). Anything else raises `ValueError`. The start state isn't a parameter: CCSDS fixes it per sequence. GRC labels the options "17-bit LFSR" and "8-bit LFSR (legacy)". |
+| `register_length` | int | `8` | The LFSR, named as `lfsr_scrambler`'s `register_length` on TC. `17` — the **17-bit LFSR**, h(x) = x^17 + x^14 + 1, start state `11000111000111000`, a 131071-bit sequence (10.4.1, 10.4.3); `8` — the **8-bit LFSR (legacy)**, h(x) = x^8 + x^7 + x^5 + x^3 + 1, start state all ones, a 255-bit sequence, for backward compatibility with legacy systems (10.4.2). The default is the 8-bit LFSR, which the SOARR downlink uses because gr-satellites, the decoder of the SatNOGS stations, supports only that one. Anything else raises `ValueError`. The start state isn't a parameter: CCSDS fixes it per sequence. GRC labels the options "17-bit LFSR" and "8-bit LFSR (legacy)". |
 | `length_check` | bool | `False` | If `True`, PDUs that aren't `codeblock_length` bytes are dropped. Off by default, so frames and Turbo/LDPC codewords of any length pass. |
 | `codeblock_length` | int | `255` | Expected length in bytes with `length_check` (e.g. 255 × interleaving depth for Reed-Solomon); must be ≥ 1 then, otherwise `ValueError`. GRC shows it only while the check is enabled. |
 
@@ -70,11 +70,12 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/tm/qa_tm_randomizer.py` — 9 test methods (`test_001`–`test_009`):
+- `python/soarr/tm/qa_tm_randomizer.py` — 10 test methods (`test_001`–`test_010`):
   both LFSRs' first 40 bits equal to the standard's (`test_001`), each
   sequence following its polynomial's recurrence and repeating with its
   register's full period, 2^n - 1 bits (`test_002`), a round trip and the
   restart per PDU (`test_003`), metadata kept (`test_004`), a codeblock
   longer than the 8-bit LFSR's 255-bit period (`test_005`), the length check on and off (`test_006`),
   malformed input dropped (`test_007`), a publish failure caught
-  (`test_008`), and invalid settings raising (`test_009`).
+  (`test_008`), invalid settings raising (`test_009`), and the 8-bit LFSR as the default
+  (`test_010`).

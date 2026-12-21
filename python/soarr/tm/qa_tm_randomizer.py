@@ -104,6 +104,11 @@ class qa_tm_randomizer(gr_unittest.TestCase):
         block.message_port_pub = _raise
         block.handle_msg(self._pdu(bytes(10)))  # must not raise
 
+    # The SOARR downlink uses the 8-bit sequence: FF 48 0E C0 ...
+    def test_010_default_is_the_8_bit_sequence(self):
+        (out,) = self._run(tm_randomizer(), self._pdu(bytes(4)))
+        self.assertEqual(self._payload(out), bytes.fromhex("FF480EC0"))
+
     def test_009_invalid_settings_raise(self):
         for kwargs in ({"register_length": 16}, {"length_check": True, "codeblock_length": 0},
                        {"length_check": True, "codeblock_length": -1}):

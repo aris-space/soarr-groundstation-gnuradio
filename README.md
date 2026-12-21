@@ -127,7 +127,7 @@ description.
 | `tm_frame_encoder` | TM Frame Encoder | TM / Frame | Builds fixed-length TM transfer frames from one packet per PDU, splits and idle-fills it, marks the frames of one burst |
 | `tm_frame_decoder` | TM Frame Decoder | TM / Frame | Extracts encapsulation packets and Space Packets from TM transfer frames, joining packets split across frames; publishes every frame's OCF |
 | `tm_cadu_framer` | TM CADU Framer | TM / CADU | Prepends the CCSDS Attached Sync Marker to a codeblock: one CADU |
-| `tm_randomizer` | TM Randomizer | TM / Randomizer | CCSDS TM pseudo-randomizer (17-bit LFSR, or legacy 8-bit LFSR), randomizes on TX and derandomizes on RX |
+| `tm_randomizer` | TM Randomizer | TM / Randomizer | CCSDS TM pseudo-randomizer (legacy 8-bit LFSR, which SOARR uses, or the 17-bit LFSR), randomizes on TX and derandomizes on RX |
 | `data_creator` | Data Creator | Utilities | Generates test payloads |
 | `system_tester` | System Tester | Utilities | Measures bit error rate, message error rate, and lost packets in a loopback |
 
