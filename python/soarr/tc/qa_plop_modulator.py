@@ -98,6 +98,22 @@ class qa_plop_modulator(gr_unittest.TestCase):
         self.assertEqual(data[start - 4:start], fill * 4)
         self.assertEqual(data[start + len(CLTU):start + len(CLTU) + 4], fill * 4)
 
+    # CLTUs queued together are separated by idle (231.0-B-4 7.5.2). Both
+    # are queued before the carrier starts, so nothing else comes between.
+    def test_010_plop2_idle_between_cltus(self):
+        mod = plop_modulator(mode=2, samples_per_symbol=SPS)
+        mod.handle_cltu(pdu(CLTU))
+        mod.handle_cltu(pdu(CLTU))
+        samples, _ = self._run(mod, [])
+        data = self._demod_bytes(mod, samples)
+        fill = bytes([0xFF]) if mod.differential else bytes([0xAA])
+        first = data.find(CLTU)
+        second = data.find(CLTU, first + len(CLTU))
+        self.assertGreater(second, first)
+        gap = data[first + len(CLTU):second]
+        self.assertGreaterEqual(len(gap), 1)
+        self.assertEqual(gap, fill * len(gap))
+
     def test_004_switch_plop2_to_plop1_ends_carrier(self):
         mod = plop_modulator(mode=2, samples_per_symbol=SPS)
         samples, tags = self._run(mod, [(0.1, self._post(mod, "mode", pmt.from_long(1)))], settle=0.3)

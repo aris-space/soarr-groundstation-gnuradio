@@ -59,7 +59,11 @@ mode is phase-continuous.
 
 **PLOP-2**: the carrier starts with `tx_sob` and the acquisition
 sequence, then idles in 8-byte chunks; a queued CLTU is modulated at the
-next chunk boundary (a byte boundary). Idle is only generated for as
+next chunk boundary (a byte boundary), and an idle chunk follows every
+CLTU: CLTUs queued together, such as the frames of a segmented packet,
+never touch. CCSDS 231.0-B-4 7.5.2 recommends at least one idle octet
+between CLTUs, so that a receiver that missed a start sequence can't lock
+onto a false one at the end of a CLTU and lose the next. Idle is only generated for as
 many samples as `work()` is asked for, so the CLTU waits behind at most
 the current sample buffer.
 
@@ -109,8 +113,8 @@ the test suite.
 
 ## Test coverage
 
-- `python/soarr/tc/qa_plop_modulator.py` — 10 test methods (`test_instance`
-  + `test_001`–`test_009`): PLOP-1 bursts with `tx_sob`/`tx_eob` and
+- `python/soarr/tc/qa_plop_modulator.py` — 11 test methods (`test_instance`
+  + `test_001`–`test_010`): PLOP-1 bursts with `tx_sob`/`tx_eob` and
   nothing between them (`test_001`), a PLOP-1 burst demodulating to
   acquisition + CLTU + tail with an ideal matched-filter receiver
   (`test_002`), a PLOP-2 carrier starting with the acquisition sequence
@@ -121,7 +125,8 @@ the test suite.
   messages dropped with the mode unchanged (`test_008`), and `zero_gaps`
   filling PLOP-1 gaps with zeros — before and after a burst, and after a
   PLOP-2 → 1 switch — with the burst and its tags unchanged
-  (`test_009`).
+  (`test_009`), and idle between two PLOP-2 CLTUs queued together
+  (`test_010`).
 - `examples/tc_loopback_plop_sim.grc` — through the receiver's real DSP
   chain (FIR, AGC, FLL, RRC, symbol sync, Costas, differential decoding)
   with noise and a frequency offset, switched PLOP-2 → PLOP-1 → PLOP-2

@@ -34,7 +34,8 @@ class plop_modulator(gr.sync_block):
       zero_gaps, zeros, for an SDR that needs a steady sample stream
       (PlutoSDR).
     - PLOP-2: the carrier stays on with the idle sequence; a CLTU is
-      inserted at the next byte boundary. The carrier starts with the
+      inserted at the next byte boundary, and idle follows every CLTU, so
+      CLTUs queued together never touch (231.0-B-4 7.5.2). The carrier starts with the
       acquisition sequence (tx_sob) and, on a switch to PLOP-1, ends with
       the idle tail (tx_eob).
 
@@ -234,7 +235,11 @@ class plop_modulator(gr.sync_block):
                 if requested == PLOP1:
                     self._end_carrier()
                 elif self._cltus:
+                    # At least one idle octet between CLTUs (231.0-B-4 7.5.2): a
+                    # receiver that missed a start sequence could otherwise lock
+                    # onto a false one at the end of a CLTU and lose the next.
                     self._push(self._modulate(self._cltus.popleft()))
+                    self._push(self._modulate(self._idle))
                 else:
                     self._push(self._modulate(self._idle))
             elif requested == PLOP2:

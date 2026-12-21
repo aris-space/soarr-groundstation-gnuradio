@@ -75,7 +75,7 @@ documentation: |-
 
   PLOP Mode:
   - 1 = PLOP-1: each CLTU is one burst (acquisition sequence + CLTU + idle tail) with tx_sob/tx_eob tags; nothing in between, so a USRP switches the transmitter off and the TX/RX port is free for receiving. An SDR that transmits continuously (PlutoSDR) needs a steady stream: set PLOP-1 Gaps to Zeros, and the block outputs zeros between the bursts.
-  - 2 = PLOP-2: continuous carrier with the idle sequence; each CLTU is inserted at the next byte boundary.
+  - 2 = PLOP-2: continuous carrier with the idle sequence; each CLTU is inserted at the next byte boundary and followed by idle, so consecutive CLTUs never touch (CCSDS 231.0-B-4 7.5.2).
 
   The mode can be changed while the flowgraph runs: connect a QT GUI Chooser variable to PLOP Mode, or send 1/2 to the mode port. Switching is phase-continuous; PLOP-2 -> 1 ends the carrier after the idle tail, PLOP-1 -> 2 starts it with the acquisition sequence.
 
