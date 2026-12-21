@@ -426,6 +426,18 @@ class qa_cltu_deframer(gr_unittest.TestCase):
                     for i in range(sink.num_messages())]
         self.assertEqual(payloads, [bytes(cw) for cw in self.CODEWORDS])
 
+    # By default one error in the start sequence is accepted and two are not
+    # (CCSDS 231.0-B-4 5.3 note 1, BCH in error-correcting mode).
+    def test_023_default_threshold_is_one_error(self):
+        payload = [0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC, 0xDE, 0xF0]
+        for flipped, expected in (((3,), 1), ((3, 9), 0)):
+            dut = cltu_deframer(start_sequence=START, tail_sequence=TAIL, input_packed=False, output_packed=True,
+                                tag_name="start")
+            bit_stream = list(self._bytes_to_bits(self._make_frame(payload)))
+            for index in flipped:
+                bit_stream[index] ^= 1
+            captured = self._run_and_capture_tagged_bits(dut, bytes(bit_stream), 15)
+            self.assertEqual(len(captured), expected, f"{len(flipped)} error(s)")
 
 if __name__ == '__main__':
     gr_unittest.run(qa_cltu_deframer)

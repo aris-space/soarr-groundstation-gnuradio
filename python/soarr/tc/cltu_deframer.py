@@ -54,7 +54,7 @@ class cltu_deframer(gr.basic_block):
     """
 
     def __init__(self, start_sequence:int=0xEB90, tail_sequence:int=0xC5C5C5C5C5C5C579,
-                 payload_bytes:int=8, threshold:int=2, input_packed:bool=True,
+                 payload_bytes:int=8, threshold:int=1, input_packed:bool=True,
                  output_packed:bool=True, tag_name:str="start",
                  max_codewords:int=DEFAULT_MAX_CODEWORDS):
         """
@@ -64,7 +64,9 @@ class cltu_deframer(gr.basic_block):
             payload_bytes (int): codeword length in bytes (8 for the
                 BCH (63,56) code, including its filler bit).
             threshold (int): max bit errors tolerated in the start or
-                tail sequence for a CLTU to still be accepted.
+                tail sequence for a CLTU to still be accepted. CCSDS
+                231.0-B-4 5.3 allows one in the start sequence with BCH
+                error correction (the default), none with error detection.
             input_packed (bool): True if stream items are bytes (8 bits
                 packed per item); False if stream items are individual
                 bits (one bit per item, values 0/1).

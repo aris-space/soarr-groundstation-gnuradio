@@ -25,7 +25,7 @@ parameters:
 - id: threshold
   label: Threshold
   dtype: int
-  default: 2
+  default: 1
 
 - id: input_packed
   label: Packed Input

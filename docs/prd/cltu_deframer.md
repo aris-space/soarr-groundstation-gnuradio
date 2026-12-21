@@ -37,7 +37,7 @@ exercised end to end from the real TX blocks by
 | `start_sequence` | int | `0xEB90` | CCSDS 231.0-B-4 CLTU start sequence (16 bits). |
 | `tail_sequence` | int | `0xC5C5C5C5C5C5C579` | CCSDS 231.0-B-4 CLTU tail sequence (64 bits). |
 | `payload_bytes` | int | `8` | Codeword length in bytes (8 for the BCH (63,56) code incl. its filler bit). Validated in `__init__` (raises `ValueError` if not positive). |
-| `threshold` | int | `2` | Max bit errors tolerated in the start *or* tail sequence for a CLTU to still be accepted. Validated in `__init__` (raises `ValueError` if negative). |
+| `threshold` | int | `1` | Max bit errors tolerated in the start *or* tail sequence for a CLTU to still be accepted. CCSDS 231.0-B-4 5.3 note 1 allows one error in the start sequence when the BCH code corrects errors, as `ccsds_receiver` does, and none in error-detecting mode. Validated in `__init__` (raises `ValueError` if negative). |
 | `input_packed` | bool | `True` | Stream item format. |
 | `output_packed` | bool | `True` | Output payload format. |
 | `tag_name` | str | `"start"` | Stream tag key the correlated-access-code detection path (`general_work`) looks for. |
@@ -130,8 +130,8 @@ None currently.
 
 ## Test coverage
 
-- `python/soarr/tc/qa_cltu_deframer.py` — 21 test methods (`test_instance`
-  + `test_001`–`test_007`, `test_010`–`test_022`). Via `_process_bytes`:
+- `python/soarr/tc/qa_cltu_deframer.py` — 22 test methods (`test_instance`
+  + `test_001`–`test_007`, `test_010`–`test_023`). Via `_process_bytes`:
   single-codeword CLTU extraction, extraction after leading/trailing
   noise, input split across two calls, multiple CLTUs in one chunk,
   unpacked-bit input, unpacked-bit output, a 3-codeword CLTU split into
@@ -145,7 +145,8 @@ None currently.
   (`test_set_bit_buffer`/`test_set_pending_tag`/`process_pending_tag`):
   a simulated correlator tag producing a PDU, a tag not emitting until
   the full CLTU is buffered, threshold behavior (errors within/exceeding
-  the limit accepted/rejected), a tagged 3-codeword CLTU waiting for its
+  the limit accepted/rejected, and the default allowing exactly one error,
+  `test_023`), a tagged 3-codeword CLTU waiting for its
   tail (`test_017`). `test_021` checks `max_codewords` validation.
   `test_022` runs a real flowgraph — `vector_source_b` with genuine
   `start` stream tags → this block → `message_debug` — through
