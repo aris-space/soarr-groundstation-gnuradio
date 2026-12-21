@@ -122,6 +122,13 @@ class plop_modulator(gr.sync_block):
                                                       11 * self.samples_per_symbol + 1))
             # Unit gain for a constant symbol train, so a symbol comes out at +/-1
             self.taps = taps * self.samples_per_symbol / taps.sum()
+            # The same filter in polyphase form, row j acting on the symbol j
+            # symbols back: the zero-stuffed samples between symbols cost
+            # nothing, which keeps large samples_per_symbol real-time.
+            phases = -(-len(self.taps) // self.samples_per_symbol)
+            padded = np.zeros(phases * self.samples_per_symbol)
+            padded[:len(self.taps)] = self.taps
+            self._polyphase = padded.reshape(phases, self.samples_per_symbol)
         elif gaussian_bt > 0:
             taps = np.array(firdes.gaussian(1.0, self.samples_per_symbol, gaussian_bt,
                                             GAUSSIAN_SPAN * self.samples_per_symbol + 1))
@@ -220,6 +227,8 @@ class plop_modulator(gr.sync_block):
 
     def _reset_modulator(self):
         self._history = np.zeros(len(self.taps) - 1)
+        if self.modulation == BPSK:
+            self._symbols = np.zeros(len(self._polyphase) - 1)  # the symbols the polyphase filter still covers
         self._last_bit = 0
         self._phase = 0.0
 
@@ -230,9 +239,16 @@ class plop_modulator(gr.sync_block):
             self._last_bit = int(bits[-1])
         if self.modulation == FSK:
             return self._frequency_modulate(self._filter(np.repeat(2.0 * bits - 1.0, self.samples_per_symbol)))
-        upsampled = np.zeros(len(bits) * self.samples_per_symbol)
-        upsampled[::self.samples_per_symbol] = 2.0 * bits - 1.0
-        return self._filter(upsampled)
+        return self._pulse_shape(2.0 * bits - 1.0)
+
+    def _pulse_shape(self, symbols):
+        """BPSK: the root-raised-cosine filter over the symbols, zero-stuffed
+        by samples_per_symbol, computed in polyphase form; samples_per_symbol
+        output samples per symbol."""
+        x = np.concatenate((self._symbols, symbols))
+        self._symbols = x[len(x) - (len(self._polyphase) - 1):]
+        windows = np.lib.stride_tricks.sliding_window_view(x, len(self._polyphase))[:, ::-1]
+        return (windows @ self._polyphase).ravel()
 
     def _frequency_modulate(self, frequency):
         """Continuous-phase FM of a frequency signal in units of the
@@ -263,9 +279,12 @@ class plop_modulator(gr.sync_block):
     def _end_carrier(self):
         if self._tail:
             self._push(self._modulate(self._tail))
-        if self.flush_length:  # let the pulse filter ring out; plain FSK has none
-            ring_out = self._filter(np.zeros(self.flush_length))
-            self._push(self._frequency_modulate(ring_out) if self.modulation == FSK else ring_out)
+        # Let the pulse filter ring out: flush_length samples. Plain FSK has none.
+        if self.modulation == BPSK:
+            zeros = -(-self.flush_length // self.samples_per_symbol)  # enough zero symbols for flush_length samples
+            self._push(self._pulse_shape(np.zeros(zeros))[:self.flush_length])
+        elif self.flush_length:
+            self._push(self._frequency_modulate(self._filter(np.zeros(self.flush_length))))
         self._pending_tags.append((self._generated - 1, "tx_eob"))
         self._carrier_on = False
         self._reset_modulator()

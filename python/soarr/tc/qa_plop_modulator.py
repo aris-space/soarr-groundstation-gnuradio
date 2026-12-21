@@ -136,6 +136,25 @@ class qa_plop_modulator(gr_unittest.TestCase):
         centres = frequency[delay + SPS // 2::SPS][:len(data) * 8]
         self.assertEqual(list((centres > 0).astype(int)), list(np.unpackbits(np.frombuffer(data, dtype=np.uint8))))
 
+    # BPSK pulse shaping is computed in polyphase form, so that large
+    # samples_per_symbol stay real-time (960 for the 600 Bd S-band beacon at
+    # 576 kS/s). It must equal the plain convolution of the zero-stuffed
+    # symbols with the root-raised-cosine taps, ring-out included.
+    def test_013_bpsk_equals_the_plain_filter(self):
+        data = bytes(range(0, 250, 7))
+        for sps in (8, 33, 96):
+            mod = plop_modulator(mode=1, samples_per_symbol=sps, differential=False, acquisition_length=3, tail_length=2)
+            mod._start_carrier()
+            mod._push(mod._modulate(data))
+            mod._end_carrier()
+            samples = np.concatenate(list(mod._fifo))
+            bits = np.unpackbits(np.frombuffer(bytes([0xAA] * 3) + data + bytes([0xAA] * 2), dtype=np.uint8))
+            upsampled = np.zeros(len(bits) * sps)
+            upsampled[::sps] = 2.0 * bits - 1.0
+            expected = np.convolve(upsampled, mod.taps)[:len(upsampled) + len(mod.taps) - 1]
+            self.assertEqual(len(samples), len(expected))
+            self.assertTrue(np.allclose(samples, expected, atol=1e-12), f"sps={sps}")
+
     # CLTUs queued together are separated by idle (231.0-B-4 7.5.2). Both
     # are queued before the carrier starts, so nothing else comes between.
     def test_010_plop2_idle_between_cltus(self):

@@ -56,7 +56,10 @@ receiver's DSP chain instead.
 optional differential encoding → BPSK symbols (bit `0` → −1, `1` → +1,
 as GNU Radio's `constellation_bpsk`) → zero-stuffed by
 `samples_per_symbol` → root-raised-cosine FIR (`11 × sps + 1` taps,
-normalised to unit gain). The differential state and the filter history
+normalised to unit gain). The filter is computed in polyphase form, on the
+symbols rather than the zero-stuffed samples: about 12 multiplications per
+output sample whatever `samples_per_symbol` is, so even 960 samples per
+symbol (the 600 Bd S-band beacon at 576 kS/s) stays far above real time. The differential state and the filter history
 carry over from call to call, so the acquisition sequence, idle chunks,
 and CLTUs form one continuous waveform: inserting a CLTU or switching
 mode is phase-continuous.
@@ -127,8 +130,8 @@ the test suite.
 
 ## Test coverage
 
-- `python/soarr/tc/qa_plop_modulator.py` — 13 test methods (`test_instance`
-  + `test_001`–`test_012`): PLOP-1 bursts with `tx_sob`/`tx_eob` and
+- `python/soarr/tc/qa_plop_modulator.py` — 14 test methods (`test_instance`
+  + `test_001`–`test_013`): PLOP-1 bursts with `tx_sob`/`tx_eob` and
   nothing between them (`test_001`), a PLOP-1 burst demodulating to
   acquisition + CLTU + tail with an ideal matched-filter receiver
   (`test_002`), a PLOP-2 carrier starting with the acquisition sequence
@@ -143,7 +146,8 @@ the test suite.
   (`test_010`), FSK turning the phase by exactly ±π·h per symbol with a
   constant envelope for h = 0.5, 1 and 1.5 (`test_011`), and GFSK reaching
   the full deviation, never exceeding it, and keeping the bits readable at
-  the symbol centres (`test_012`).
+  the symbol centres (`test_012`), and the BPSK output equal to the plain
+  convolution of the zero-stuffed symbols, ring-out included (`test_013`).
 - `examples/tc_loopback_plop_sim.grc` — through the receiver's real DSP
   chain (FIR, AGC, FLL, RRC, symbol sync, Costas, differential decoding)
   with noise and a frequency offset, switched PLOP-2 → PLOP-1 → PLOP-2
