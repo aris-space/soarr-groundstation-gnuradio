@@ -58,8 +58,8 @@ class qa_db_client(gr_unittest.TestCase):
         original_pub, published = self._capture_pub(block)
 
         try:
-            block.make_db_call(self._build_query(0x155, 1))
-            block.make_db_call(self._build_query(0x155, 1))
+            block.make_db_call(self._build_query(0x155, 4))
+            block.make_db_call(self._build_query(0x155, 4))
         finally:
             self._restore_pub(block, original_pub)
 
@@ -69,9 +69,9 @@ class qa_db_client(gr_unittest.TestCase):
         self.assertTrue(pmt.eqv(out_port_1, pmt.intern("db_callback")))
         out_meta_1 = pmt.car(out_msg_1)
         self.assertEqual(self._meta_int(out_meta_1, "scid"), 0x155)
-        self.assertEqual(self._meta_int(out_meta_1, "spi"), 1)
-        self.assertEqual(self._meta_int(out_meta_1, "vcid"), 0x12)
-        self.assertEqual(self._meta_int(out_meta_1, "sa_vcid"), 0x12)
+        self.assertEqual(self._meta_int(out_meta_1, "spi"), 4)
+        self.assertEqual(self._meta_int(out_meta_1, "vcid"), 4)
+        self.assertEqual(self._meta_int(out_meta_1, "sa_vcid"), 4)
         self.assertEqual(self._meta_int(out_meta_1, "sdls_counter"), 0)
 
         crypt_key_1 = pmt.symbol_to_string(pmt.dict_ref(out_meta_1, pmt.intern("crypt_key"), pmt.PMT_NIL))
@@ -158,7 +158,7 @@ entries:
         block = db_client(type=0)
 
         VCID = 0x155
-        SPI = 1
+        SPI = 4
 
         # sdls_counter is the 4-byte IV on the wire (sdls_header).
         SDLS_COUNTER_MAX = 0xFFFFFFFF
@@ -219,14 +219,14 @@ entries:
         block = db_client(
             type=0,
             scid=0x155,
-            spi=1,
+            spi=4,
             crypt_key=custom_crypt,
             auth_key=custom_auth,
         )
         original_pub, published = self._capture_pub(block)
         
         try:
-            block.make_db_call(self._build_query(0x155, 1))
+            block.make_db_call(self._build_query(0x155, 4))
         finally:
             self._restore_pub(block, original_pub)
         
@@ -247,14 +247,14 @@ entries:
         block = db_client(
             type=0,
             scid=0x155,
-            spi=1,
+            spi=4,
             sdls_counter=custom_sdls_counter,
         )
         original_pub, published = self._capture_pub(block)
         
         try:
-            block.make_db_call(self._build_query(0x155, 1))
-            block.make_db_call(self._build_query(0x155, 1))
+            block.make_db_call(self._build_query(0x155, 4))
+            block.make_db_call(self._build_query(0x155, 4))
         finally:
             self._restore_pub(block, original_pub)
         
@@ -271,7 +271,7 @@ entries:
     def test_009_dummy_mode_configurable_key_states(self):
         """Dummy key states are "active" or "inactive" (any case); anything else raises."""
         block = db_client(type=0, key_state_enc="Inactive", key_state_auth="active")
-        entry = block._db["341"]["1"]
+        entry = block._db["341"]["4"]
         self.assertEqual(entry["key_state"], {"enc": "inactive", "auth": "active"})
 
         for kwargs in ({"key_state_enc": "standby"}, {"key_state_auth": ""}, {"key_state_auth": "on"}):
@@ -326,7 +326,7 @@ entries:
 
         body = pmt.init_u8vector(4, [1, 2, 3, 4])
         try:
-            block.make_db_call(self._build_query(0x155, 1, body=body))
+            block.make_db_call(self._build_query(0x155, 4, body=body))
         finally:
             self._restore_pub(block, original_pub)
 
@@ -342,7 +342,7 @@ entries:
 
         body = pmt.init_u8vector(4, [1, 2, 3, 4])
         try:
-            block.make_db_call(self._build_query(0x155, 1, body=body))
+            block.make_db_call(self._build_query(0x155, 4, body=body))
         finally:
             self._restore_pub(block, original_pub)
 
@@ -355,7 +355,7 @@ entries:
         block = db_client(type=0, auto_reset_counters=True)
 
         VCID = 0x155
-        SPI = 1
+        SPI = 4
 
         SDLS_COUNTER_MAX = 0xFFFFFFFF
 
@@ -384,7 +384,7 @@ entries:
         block = db_client(type=0, auto_reset_counters=False)
 
         VCID = 0x155
-        SPI = 1
+        SPI = 4
 
         SDLS_COUNTER_MAX = 0xFFFFFFFF
 
@@ -424,7 +424,7 @@ entries:
     # silently replaced by a different nested scid whenever spi alone was
     # missing at the top level.
     def test_016_scid_spi_resolved_independently(self):
-        block = db_client(type=0, scid=0x155, spi=1)
+        block = db_client(type=0, scid=0x155, spi=4)
         original_pub, published = self._capture_pub(block)
         try:
             meta = pmt.make_dict()
@@ -439,7 +439,7 @@ entries:
             meta = pmt.dict_add(meta, pmt.intern("telecommand"), telecommand)
             # Nested sdls has the real spi.
             sdls_header = pmt.make_dict()
-            sdls_header = pmt.dict_add(sdls_header, pmt.intern("spi"), pmt.from_long(1))
+            sdls_header = pmt.dict_add(sdls_header, pmt.intern("spi"), pmt.from_long(4))
             sdls = pmt.make_dict()
             sdls = pmt.dict_add(sdls, pmt.intern("security_header"), sdls_header)
             meta = pmt.dict_add(meta, pmt.intern("sdls"), sdls)
@@ -451,7 +451,7 @@ entries:
         self.assertEqual(len(published), 1)
         out_meta = pmt.car(published[0][1])
         self.assertEqual(self._meta_int(out_meta, "scid"), 0x155)
-        self.assertEqual(self._meta_int(out_meta, "spi"), 1)
+        self.assertEqual(self._meta_int(out_meta, "spi"), 4)
 
     # Additional: the nested-by-SCID YAML layout (outer key is the SCID,
     # inner keys are SPIs, neither entry carries an explicit SCID/SPI
@@ -485,14 +485,14 @@ entries:
     # itself raising) is caught, logged, and dropped - not left to raise
     # out of the real message handler.
     def test_019_internal_publish_failure_is_dropped_not_raised(self):
-        block = db_client(type=0, scid=0x155, spi=1)
+        block = db_client(type=0, scid=0x155, spi=4)
         original_pub, published = self._capture_pub(block)
         try:
             def _raise(port, out_msg):
                 raise RuntimeError("simulated publish failure")
 
             block.message_port_pub = _raise
-            block.make_db_call(self._build_query(0x155, 1))  # must not raise
+            block.make_db_call(self._build_query(0x155, 4))  # must not raise
         finally:
             self._restore_pub(block, original_pub)
 
@@ -554,8 +554,8 @@ entries:
     # inject_db tags each query with db_request_id to pair responses with
     # requests; the response must carry the same value back.
     def test_022_echoes_db_request_id(self):
-        block = db_client(type=0, scid=0x155, spi=1)
-        query = self._build_query(0x155, 1)
+        block = db_client(type=0, scid=0x155, spi=4)
+        query = self._build_query(0x155, 4)
         query = pmt.cons(
             pmt.dict_add(pmt.car(query), pmt.intern("db_request_id"), pmt.from_uint64(42)),
             pmt.cdr(query),
@@ -563,7 +563,7 @@ entries:
         original_pub, published = self._capture_pub(block)
         try:
             block.make_db_call(query)
-            block.make_db_call(self._build_query(0x155, 1))  # no id: none echoed
+            block.make_db_call(self._build_query(0x155, 4))  # no id: none echoed
         finally:
             self._restore_pub(block, original_pub)
 
@@ -583,24 +583,24 @@ entries:
     def test_025_custom_key_without_auto_reset_is_accepted(self):
         custom_key = "AB" * 32
         block = db_client(type=0, auto_reset_counters=False, crypt_key=custom_key, auth_key=custom_key)
-        self.assertEqual(block._db["341"]["1"]["crypt_key"], custom_key)
+        self.assertEqual(block._db["341"]["4"]["crypt_key"], custom_key)
 
     # An RX lookup (db_role "rx") only needs the keys - RX reads its
     # counters from the received frame - so it neither advances the
     # counters nor is refused once they are exhausted.
     def test_026_rx_lookup_does_not_count(self):
         block = db_client(type=0)
-        entry = block._db["341"]["1"]
+        entry = block._db["341"]["4"]
         entry["sdls_counter"] = 0xFFFFFFFF
 
-        rx_query = self._build_query(341, 1)
+        rx_query = self._build_query(341, 4)
         rx_query = pmt.cons(pmt.dict_add(pmt.car(rx_query), pmt.intern("db_role"), pmt.intern("rx")),
                             pmt.cdr(rx_query))
 
         original_pub, published = self._capture_pub(block)
         try:
-            block.make_db_call(self._build_query(341, 1))  # TX: serves the max, exhausts the entry
-            block.make_db_call(self._build_query(341, 1))  # TX: refused
+            block.make_db_call(self._build_query(341, 4))  # TX: serves the max, exhausts the entry
+            block.make_db_call(self._build_query(341, 4))  # TX: refused
             block.make_db_call(rx_query)
             block.make_db_call(rx_query)
         finally:
@@ -611,7 +611,7 @@ entries:
         crypt_key = pmt.dict_ref(pmt.car(published[2][1]), pmt.intern("crypt_key"), pmt.PMT_NIL)
         self.assertEqual(pmt.symbol_to_string(crypt_key), TEST_CRYPT_KEY)
 
-    def _keys(self, block, scid=341, spi=1):
+    def _keys(self, block, scid=341, spi=4):
         """(crypt_key, auth_key) of one lookup: the hex string, or None for PMT_NIL."""
         original_pub, published = self._capture_pub(block)
         try:
@@ -652,7 +652,7 @@ entries:
         self.assertEqual(self._keys(block, spi=2), (None, "DDDD"))
         self.assertEqual(self._keys(block, spi=3), "no answer")
 
-    def _answer(self, block, spi=1, role="tx"):
+    def _answer(self, block, spi=4, role="tx"):
         """(service, counter or None) of one lookup, None without an answer."""
         query = self._build_query(341, spi)
         query = pmt.cons(pmt.dict_add(pmt.car(query), pmt.intern("db_role"), pmt.intern(role)), pmt.cdr(query))

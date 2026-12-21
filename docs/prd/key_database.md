@@ -39,7 +39,7 @@ below doesn't cover (e.g. custom dummy keys, or a separately placed store).
 | `db_type` | int | `0` | `0` = dummy entry with the built-in test keys, `1` = YAML file. The remote database (`db_client` type `2`) isn't implemented and isn't offered; any other value raises `ValueError`. |
 | `yaml_path` | str | `""` | The YAML file for `db_type=1` (see `examples/db_client_example.yaml`). |
 | `auto_reset_counters` | bool | `False` | Dummy entry only: restart the SDLS counter after its maximum, for long test runs. `db_client` refuses it with anything but the test keys. |
-| `scid`, `spi`, `vcid` | int | `0x155`, `1`, `0x12` | The dummy entry's SCID, SPI and VCID. |
+| `scid`, `spi`, `vcid` | int | `0x155`, `4`, `4` | The dummy entry's SCID, SPI and VCID: by default the TC session of the SOARR link, where SPI and VCID are equal. SPI 1 is the beacon's, on VCID 1. |
 | `service` | str | `"authenticated_encryption"` | The dummy entry's SDLS service: that, `"authentication"` or `"none"` (see [sdls_apply.md](sdls_apply.md)). Anything else raises `ValueError`. In a YAML file every entry has its own. |
 
 Everything else keeps `db_client`'s default: the test keys, the counter

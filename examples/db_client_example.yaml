@@ -26,7 +26,8 @@ entries:
     SPI: 1
     VCID: 1
     service: authentication
-    authentication_key: "1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A"
+    # The public test key, which soarr-beacon's test vectors use too.
+    authentication_key: "FFEEDDCCBBAA99887766554433221100FFEEDDCCBBAA99887766554433221100"
 
   SA_DL_SESSION:
     SCID: 341

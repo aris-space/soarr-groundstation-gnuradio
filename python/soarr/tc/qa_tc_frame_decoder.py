@@ -15,7 +15,7 @@ from gnuradio.soarr import (ccsds_reader, encapsulation_header, encapsulation_pa
                             tc_frame_decoder, tc_frame_encoder, tc_reassembler, tc_segmenter)
 from gnuradio.soarr.tc.qa_tc_frame_encoder import _cltu, _crc16_ccitt_false, _tc_header
 
-SCID, VCID = 0x155, 0x12
+SCID, VCID = 0x155, 4  # the Key Database's dummy entry: SPI 4 on VCID 4
 IDLE_BITS = [0, 1] * 64  # carrier idle around the CLTU
 
 
@@ -103,12 +103,12 @@ class qa_tc_frame_decoder(gr_unittest.TestCase):
         for service in ("none", "authentication", "authenticated_encryption"):
             with self.subTest(service=service):
                 meta = pmt.dict_add(pmt.make_dict(), pmt.intern("scid"), pmt.from_long(SCID))
-                meta = pmt.dict_add(meta, pmt.intern("spi"), pmt.from_long(1))
+                meta = pmt.dict_add(meta, pmt.intern("spi"), pmt.from_long(4))
                 tx = gr.top_block()
                 source = blocks.message_strobe(pmt.cons(meta, pmt.init_u8vector(len(payload), list(payload))), 50)
                 tx_keys = key_database(role="tx", service=service)
                 encap, segmenter, encoder = encapsulation_header(), tc_segmenter(), tc_frame_encoder(nonce=nonce)
-                tx_keys.store._db[str(SCID)]["1"]["sdls_counter"] = 2**31 + 5  # more than a PMT long holds on Windows
+                tx_keys.store._db[str(SCID)]["4"]["sdls_counter"] = 2**31 + 5  # more than a PMT long holds on Windows
                 cltus = blocks.message_debug()
                 tx.msg_connect((source, "strobe"), (encap, "in"))
                 tx.msg_connect((encap, "out"), (segmenter, "in"))

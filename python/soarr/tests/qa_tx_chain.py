@@ -58,10 +58,10 @@ CRC_APPEND_SWAP_ENDIANNESS = False
 CRC_APPEND_SKIP_HEADER_BYTES = 0
 
 # Real-handler chain run (test_013): the layout's db_client dummy entry
-# (SCID 0x155, SPI 1, VCID 0x12) with distinctive counters.
+# (SCID 0x155, SPI 4, VCID 4) with distinctive counters.
 REAL_CHAIN_SCID = 0x155
-REAL_CHAIN_SPI = 1
-REAL_CHAIN_VCID = 0x12
+REAL_CHAIN_SPI = 4
+REAL_CHAIN_VCID = 4
 REAL_CHAIN_SDLS_COUNTER = 0x1234
 REAL_CHAIN_PAYLOAD = bytes([0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02])
 TC_HEADER_BYTES = 5
@@ -522,9 +522,9 @@ class qa_tx_chain(gr_unittest.TestCase):
         PAYLOAD_BYTES = bytes([0xAA, 0xBB, 0xCC, 0xDD])
 
         # Must match self.db_client's type=0 dummy-mode defaults (scid=0x155,
-        # spi=1) so the query resolves to its one dummy entry.
+        # spi=4) so the query resolves to its one dummy entry.
         DB_QUERY_SCID = 0x155
-        DB_QUERY_SPI = 1
+        DB_QUERY_SPI = 4
 
         original_header = pmt.dict_add(pmt.make_dict(), pmt.intern("sdls_counter"), pmt.from_uint64(SDLS_COUNTER))
         original_sdls = pmt.dict_add(pmt.make_dict(), pmt.intern("security_header"), original_header)

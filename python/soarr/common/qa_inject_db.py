@@ -802,7 +802,7 @@ entries:
         from gnuradio.soarr import db_client
 
         client = db_client(type=0)
-        client._db["341"]["1"]["sdls_counter"] = 0xFFFFFFFE
+        client._db["341"]["4"]["sdls_counter"] = 0xFFFFFFFE
         block = inject_db(role="rx")
         original_pub, published = self._capture_pub(block)
         original_client_pub, client_published = self._capture_pub(client)
@@ -810,8 +810,8 @@ entries:
             for iv in (100, 101, 102):
                 meta = pmt.make_dict()
                 meta = pmt.dict_add(meta, pmt.intern("telecommand"), self._mk_nested_tc({
-                    "scid": 0x155, "vcid": 0x12}))
-                meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({"spi": 1, "sdls_counter": iv}))
+                    "scid": 0x155, "vcid": 4}))
+                meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({"spi": 4, "sdls_counter": iv}))
                 block.send_db_call(pmt.cons(meta, pmt.init_u8vector(1, [iv])))
                 for call in self._db_calls(published):
                     client.make_db_call(call)
@@ -871,7 +871,7 @@ entries:
         original_client_pub, client_published = self._capture_pub(client)
         try:
             meta = self._mk_meta({"scid": 0x155, "vcid": 2})
-            meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({"spi": 1, "sdls_counter": 7}))
+            meta = pmt.dict_add(meta, pmt.intern("sdls"), self._mk_nested_sdls({"spi": 4, "sdls_counter": 7}))
             block.send_db_call(pmt.cons(meta, pmt.init_u8vector(2, [0xC, 0xD])))
             for call in self._db_calls(published):
                 client.make_db_call(call)

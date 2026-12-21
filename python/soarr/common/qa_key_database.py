@@ -26,11 +26,11 @@ def _nested(meta, path):
 
 class qa_key_database(gr_unittest.TestCase):
 
-    def _request(self, spi=1, sdls_counter=None):
+    def _request(self, spi=4, sdls_counter=None):
         """Metadata in the nested shape data_creator (TX) or ccsds_reader
         (RX, with the frame's counter) produces."""
         tc = pmt.make_dict()
-        for key, value in (("scid", 341), ("vcid", 0x12)):
+        for key, value in (("scid", 341), ("vcid", 4)):
             tc = pmt.dict_add(tc, pmt.intern(key), pmt.from_long(value))
         header = pmt.dict_add(pmt.make_dict(), pmt.intern("spi"), pmt.from_long(spi))
         if sdls_counter is not None:
@@ -84,8 +84,8 @@ class qa_key_database(gr_unittest.TestCase):
     # An entry without protection has no keys and no counter; the beacon's
     # is authenticated.
     def test_005_service_of_the_entry(self):
-        for kwargs, spi, service, counted in ((dict(service="authentication"), 1, "authentication", True),
-                                              (dict(service="none"), 1, "none", False),
+        for kwargs, spi, service, counted in ((dict(service="authentication"), 4, "authentication", True),
+                                              (dict(service="none"), 4, "none", False),
                                               (dict(db_type=1, yaml_path=str(EXAMPLE_DB)), 1, "authentication", True),
                                               (dict(db_type=1, yaml_path=str(EXAMPLE_DB)), 2, "authentication", True)):
             (out,) = self._run(key_database(role="tx", **kwargs), self._request(spi=spi), 1)

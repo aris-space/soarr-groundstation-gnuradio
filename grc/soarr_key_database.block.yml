@@ -39,12 +39,12 @@ parameters:
 - id: spi
   label: Dummy SPI
   dtype: int
-  default: 1
+  default: 4
   hide: ${ 'none' if db_type == '0' else 'all' }
 - id: vcid
   label: Dummy VCID
   dtype: int
-  default: 0x12
+  default: 4
   hide: ${ 'none' if db_type == '0' else 'all' }
 - id: service
   label: Dummy SDLS Service

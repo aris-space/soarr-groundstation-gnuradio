@@ -27,7 +27,7 @@ class key_database(gr.hier_block2):
     """
 
     def __init__(self, role: str = "tx", db_type: int = DB_TYPE_DUMMY, yaml_path: str = "",
-                 auto_reset_counters: bool = False, scid: int = 0x155, spi: int = 1, vcid: int = 0x12,
+                 auto_reset_counters: bool = False, scid: int = 0x155, spi: int = 4, vcid: int = 4,
                  service: str = SERVICE_AUTHENTICATED_ENCRYPTION):
         """
         Args:
@@ -40,7 +40,8 @@ class key_database(gr.hier_block2):
             auto_reset_counters (bool): dummy entry only - restart the
                 SDLS counter after its maximum, for long test runs (see
                 db_client; refused with anything but the test keys).
-            scid, spi, vcid (int): the dummy entry's SCID, SPI and VCID.
+            scid, spi, vcid (int): the dummy entry's SCID, SPI and VCID; by
+                default 0x155, 4 and 4, the TC session of the SOARR link.
             service (str): what the dummy entry's SPI does: "none" (SPI
                 only, no protection), "authentication" or
                 "authenticated_encryption".

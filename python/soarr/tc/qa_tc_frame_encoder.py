@@ -18,7 +18,7 @@ from gnuradio.soarr import (bch_encoder, encapsulation_header, key_database, lfs
 from gnuradio.soarr.common import encapsulation_packet
 from gnuradio.soarr.common.db_client import TEST_AUTH_KEY, TEST_CRYPT_KEY
 
-SCID, VCID = 0x155, 0x12
+SCID, VCID = 0x155, 4  # the Key Database's dummy entry: SPI 4 on VCID 4
 START, TAIL = bytes.fromhex("eb90"), bytes.fromhex("c5c5c5c5c5c5c579")
 
 
@@ -94,7 +94,7 @@ class qa_tc_frame_encoder(gr_unittest.TestCase):
         tc = pmt.make_dict()
         for key, value in (("scid", SCID), ("vcid", VCID)):
             tc = pmt.dict_add(tc, pmt.intern(key), pmt.from_long(value))
-        header = pmt.dict_add(pmt.make_dict(), pmt.intern("spi"), pmt.from_long(1))
+        header = pmt.dict_add(pmt.make_dict(), pmt.intern("spi"), pmt.from_long(4))
         meta = pmt.dict_add(pmt.make_dict(), pmt.intern("telecommand"), pmt.dict_add(pmt.make_dict(), pmt.intern("tc_header"), tc))
         meta = pmt.dict_add(meta, pmt.intern("sdls"), pmt.dict_add(pmt.make_dict(), pmt.intern("security_header"), header))
 
@@ -122,7 +122,7 @@ class qa_tc_frame_encoder(gr_unittest.TestCase):
         packet = encapsulation_packet.header_for_payload(len(payload)) + payload
         ciphertext = AES.new(bytes.fromhex(TEST_CRYPT_KEY), AES.MODE_CTR, nonce=nonce + counter.to_bytes(4, "big"),
                              initial_value=0).encrypt(packet)
-        data = b"\xC0" + (1).to_bytes(2, "big") + counter.to_bytes(4, "big") + ciphertext
+        data = b"\xC0" + (4).to_bytes(2, "big") + counter.to_bytes(4, "big") + ciphertext
         frame = _tc_header(len(data) + 16) + data
         cmac = CMAC.new(bytes.fromhex(TEST_AUTH_KEY), ciphermod=AES)
         cmac.update(frame)

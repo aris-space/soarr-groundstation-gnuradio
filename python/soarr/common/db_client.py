@@ -53,8 +53,8 @@ class db_client(gr.basic_block):
         forward_body: bool = True,
         auto_reset_counters: bool = False,
         scid: int = 0x155,
-        spi: int = 1,
-        vcid: int = 0x12,
+        spi: int = 4,
+        vcid: int = 4,
         crypt_key: str = TEST_CRYPT_KEY,
         auth_key: str = TEST_AUTH_KEY,
         sdls_counter: int = 0,
@@ -76,8 +76,9 @@ class db_client(gr.basic_block):
                 reusing AES-CTR counters. Only allowed with the built-in
                 test keys (TEST_CRYPT_KEY/TEST_AUTH_KEY).
             scid (int): dummy-mode entry's SCID.
-            spi (int): dummy-mode entry's SPI.
-            vcid (int): dummy-mode entry's VCID.
+            spi (int): dummy-mode entry's SPI; 4, the TC session of the
+                SOARR link.
+            vcid (int): dummy-mode entry's VCID; 4, as SPI = VCID on SOARR.
             crypt_key (str): dummy-mode entry's encryption key (hex string).
             auth_key (str): dummy-mode entry's authentication key (hex string).
             sdls_counter (int): dummy-mode entry's initial SDLS counter.
@@ -119,8 +120,8 @@ class db_client(gr.basic_block):
 
         # Dummy-mode entry fields.
         self.dummy_scid = self._to_int(scid, default=0x155)
-        self.dummy_spi = self._to_int(spi, default=1)
-        self.dummy_vcid = self._to_int(vcid, default=0x12)
+        self.dummy_spi = self._to_int(spi, default=4)
+        self.dummy_vcid = self._to_int(vcid, default=4)
         self.dummy_crypt_key = str(crypt_key)
         self.dummy_auth_key = str(auth_key)
         self.dummy_sdls_counter = self._to_int(sdls_counter, default=0)

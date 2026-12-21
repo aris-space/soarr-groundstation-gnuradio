@@ -56,13 +56,13 @@ parameters:
 - id: spi
   label: Dummy SPI
   dtype: int
-  default: 1
+  default: 4
   hide: ${ 'part' if type == '0' else 'all' }
 
 - id: vcid
   label: Dummy VCID
   dtype: int
-  default: 18
+  default: 4
   hide: ${ 'part' if type == '0' else 'all' }
 
 - id: crypt_key
