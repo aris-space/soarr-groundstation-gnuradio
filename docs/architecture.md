@@ -234,7 +234,9 @@ convolutional code, so that it reaches the air as alternating symbols. See
 [tm_convolutional_encoder](prd/tm_convolutional_encoder.md). The beacon
 flowgraphs `examples/tm_beacon_uhf.grc` and `tm_beacon_sband.grc` are this
 chain; `python/soarr/tests/qa_soarr_beacon_vectors.py` checks that its
-frames equal soarr-beacon's test vectors byte for byte.
+frames equal soarr-beacon's test vectors byte for byte, and
+`qa_gr_satellites_beacon.py` that unmodified gr-satellites decodes all four
+signals with soarr-beacon's `SOARR.yml`.
 
 ## Hierarchical blocks
 

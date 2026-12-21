@@ -106,7 +106,8 @@ disable it and enable Throttle and File Sink; then decode the file with
     gr_satellites SOARR.yml --rawfile tm_beacon_uhf.cfile --samp_rate 576e3 --iq --hexdump
 
 For the 600 Bd S-band beacon add --fll_bw 5 --costas_bw 10, as soarr-beacon
-recommends. The S-band values, the FSK deviations and the UHF frequency
+recommends. The test python/soarr/tests/qa_gr_satellites_beacon.py does the
+same for all four signals, with SOARR.yml taken from soarr-beacon. The S-band values, the FSK deviations and the UHF frequency
 offset are still preliminary.
 
 db_client_example.yaml
