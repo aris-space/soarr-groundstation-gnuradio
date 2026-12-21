@@ -22,7 +22,7 @@ from gnuradio.soarr.common.fecf import FECF_CRC
 
 SCID = 0x155
 DB = dict(db_type=1, yaml_path=str(Path(__file__).resolve().parents[3] / "examples" / "db_client_example.yaml"))
-SERVICES = {1: "none", 2: "authentication", 4: "authenticated_encryption"}  # of the example database's SPIs, VCID = SPI
+SERVICES = {1: "authentication", 2: "authentication", 4: "authenticated_encryption"}  # of the example database's SPIs, VCID = SPI
 PAYLOAD = bytes(range(256)) * 2  # three frames
 CRC = [FECF_CRC[key] for key in ("num_bits", "poly", "initial_value", "final_xor", "input_reflected", "result_reflected",
                                  "swap_endianness")]
@@ -83,8 +83,7 @@ class qa_tm_sdls_chain(gr_unittest.TestCase):
             self.assertEqual(payloads, [PAYLOAD], service)
             self.assertEqual([len(frame) for frame in frames], [223] * 3)
             self.assertEqual([int.from_bytes(frame[13:15], "big") for frame in frames], [spi] * 3)  # after the headers
-            if service != "none":  # then a counter of its own in each frame
-                self.assertEqual([int.from_bytes(frame[15:19], "big") for frame in frames], [0, 1, 2])
+            self.assertEqual([int.from_bytes(frame[15:19], "big") for frame in frames], [0, 1, 2])  # one counter per frame
 
     # A changed byte - data, or the VCID in the header - is found by the
     # FECF; the MAC behind it is tested in qa_sdls_blocks.

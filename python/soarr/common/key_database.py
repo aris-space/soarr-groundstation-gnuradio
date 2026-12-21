@@ -42,7 +42,7 @@ class key_database(gr.hier_block2):
                 db_client; refused with anything but the test keys).
             scid, spi, vcid (int): the dummy entry's SCID, SPI and VCID.
             service (str): what the dummy entry's SPI does: "none" (SPI
-                only, e.g. a beacon), "authentication" or
+                only, no protection), "authentication" or
                 "authenticated_encryption".
 
         Raises:

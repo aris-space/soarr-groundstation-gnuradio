@@ -74,5 +74,6 @@ None currently.
   keeping the frame's counter (`test_002`), the YAML database serving the
   example file's `SA_UL_BACKUP` entry with its starting counter
   (`test_003`), an unimplemented `db_type`, invalid role or service raising
-  (`test_004`), and each entry's service, with no counter for `none`
+  (`test_004`), and each entry's service, with no counter for `none` and the
+  example beacon authenticated
   (`test_005`).

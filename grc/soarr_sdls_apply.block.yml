@@ -34,7 +34,7 @@ outputs:
 documentation: |-
   SDLS ApplySecurity (CCSDS 355.0-B-2), the sending end, in one block: SDLS Encryption, then SDLS Header Adder, then SDLS MAC Adder. It works on a whole transfer frame, since the MAC covers the frame's headers.
 
-  What it does to a frame follows the service of its SPI, which Key Database puts into the metadata: none (SPI only, e.g. a beacon), authentication, or authenticated_encryption. Nonce (8 bytes, never transmitted) is used by the encryption; RX needs the same value. TC Frame Encoder contains this block; on TM it goes between TM Frame Encoder (set to the same SDLS Service, via Key Database) and CRC Append.
+  What it does to a frame follows the service of its SPI, which Key Database puts into the metadata: none (SPI only, no protection), authentication, or authenticated_encryption. Nonce (8 bytes, never transmitted) is used by the encryption; RX needs the same value. TC Frame Encoder contains this block; on TM it goes between TM Frame Encoder (set to the same SDLS Service, via Key Database) and CRC Append.
 
   Ports:
   - in: transfer frame without FECF, with sdls_service, crypt_key, auth_key, spi and sdls_counter in the metadata, from Key Database (TX).

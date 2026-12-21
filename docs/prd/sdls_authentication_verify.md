@@ -39,7 +39,7 @@ exception is the master channel frame count of a TM frame (see
 **Channel check** (4.2.4.3): first, the frame's VCID must be the one of its
 security association, which the Key Database gives as `sa_vcid`; SOARR has
 one SA per virtual channel (5.2 c). This applies to every service, so a
-forged frame can't take the beacon's SPI, which has no MAC, on another
+forged frame can't take the SPI of an entry without MAC (`none`) on another
 channel.
 
 **Replay check** (4.2.4.4 f–j): after the MAC, the frame's counter must be
@@ -72,10 +72,13 @@ number check).
   a restart the first frame of each SPI is accepted whatever its counter,
   and a recorded older frame could get through then. Keeping them belongs
   to the station's database, as the TX counters do.
-- **A frame on the beacon's channel is not authenticated.** Anyone can send
-  one; whoever uses the output must check `sdls_service`. The database
-  doesn't tell TC from TM entries, so a TC receiver accepts such a frame
-  too.
+- **Frames collected elsewhere come late and twice.** Beacon frames that
+  other stations received reach the station after its own, and in no order,
+  so the replay check drops most of them. Checking them needs a verifier of
+  its own, fed one frame per counter in rising order.
+- **An entry with the service `none` lets anyone send on its channel.** Its
+  frames have no MAC; whoever uses the output must check `sdls_service`.
+  SOARR has no such entry.
 
 ## Test coverage
 
@@ -87,4 +90,4 @@ truncated or malformed input (`test_011`–`test_015`), replayed and old
 frames per security association, a forged frame not moving the last
 counter (`test_017`), frames without a counter not checked
 (`test_018`), and a frame on another channel than its SPI's dropped, the
-beacon's included (`test_019`).
+one with the service `none` included (`test_019`).

@@ -21,12 +21,14 @@ TM  primary header (6) ‖ secondary header (0–64) ‖ SPI (2) ‖ counter (4)
 ```
 
 What a frame gets is decided by its **service**, which belongs to the
-security association (the SPI) and is set in the Key Database:
+security association (the SPI) and is set in the Key Database. The beacon is
+authenticated too, so beacon frames that other stations receive can be
+checked before they are trusted.
 
 | Service | SPI | Counter, MAC | Data | SOARR uses it for |
 |---|---|---|---|---|
-| `none` | yes | no | plain | the public beacon |
-| `authentication` | yes | yes | plain | session telemetry |
+| `none` | yes | no | plain | nothing |
+| `authentication` | yes | yes | plain | the beacon and session telemetry |
 | `authenticated_encryption` | yes | yes | encrypted | telecommands |
 
 Every TC frame has a segment header, as [tc_segmenter](tc_segmenter.md) adds

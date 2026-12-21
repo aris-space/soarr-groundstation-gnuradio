@@ -47,7 +47,7 @@ Confirmed via `python/soarr/tests/qa_tx_chain.py`'s `msg_connect` wiring
 
 **Service**: every entry says what SDLS does to the frames of its SPI
 (`service` in a YAML file): `authenticated_encryption`, `authentication`,
-or `none` for a public beacon that carries only the SPI
+or `none`, the SPI alone without protection, which SOARR doesn't use
 ([sdls_apply.md](sdls_apply.md) has the table). The SDLS blocks on both
 sides follow it. Only the keys the service uses are handed out, and an entry
 with `none` has no counter. Left out of a YAML file it is

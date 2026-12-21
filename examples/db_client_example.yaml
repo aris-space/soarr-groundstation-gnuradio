@@ -10,7 +10,8 @@
 # patterns: never use them with a real spacecraft.
 #
 # service: what is done to the frames of this SPI.
-#   none                      only the SPI is sent: no keys, no counter
+#   none                      only the SPI is sent: no keys, no counter;
+#                             not used on the SOARR link
 #   authentication            a MAC over the whole frame
 #   authenticated_encryption  the same, and the data field encrypted
 #
@@ -20,11 +21,12 @@
 
 entries:
   # Telemetry (TM)
-  SA_DL_PUBLIC:  # the beacon
+  SA_DL_PUBLIC:  # the beacon: authenticated, so frames others receive can be checked
     SCID: 341
     SPI: 1
     VCID: 1
-    service: none
+    service: authentication
+    authentication_key: "1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A"
 
   SA_DL_SESSION:
     SCID: 341

@@ -50,7 +50,7 @@ parameters:
   label: Dummy SDLS Service
   dtype: enum
   options: ['"authenticated_encryption"', '"authentication"', '"none"']
-  option_labels: [Encryption and Authentication, Authentication only, SPI only (beacon)]
+  option_labels: [Encryption and Authentication, Authentication only, SPI only (no protection)]
   default: '"authenticated_encryption"'
   hide: ${ 'none' if db_type == '0' else 'all' }
 
@@ -68,7 +68,7 @@ documentation: |-
   Key Injector and Key Store in one block: each PDU gets the SDLS service, keys and counter of its SCID + SPI entry, with the database query loop inside.
 
   Role TX: the database assigns the SDLS counter. Role RX: lookups don't use up the database's counter; the frame brings its own.
-  SDLS Service: what is done to the frames of an SPI - encryption and authentication, authentication only, or nothing but the SPI (a public beacon). It is set per entry, so one receiver handles all of them.
+  SDLS Service: what is done to the frames of an SPI - encryption and authentication, authentication only, or nothing but the SPI (no protection; SOARR's beacon is authenticated). It is set per entry, so one receiver handles all of them.
   Database: the dummy entry uses the built-in test keys (for loopback tests); real keys come from a YAML file (see examples/db_client_example.yaml).
 
   Ports:

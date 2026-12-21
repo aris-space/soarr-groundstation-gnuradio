@@ -31,8 +31,8 @@ SPI_BYTES = 2
 SPI_MAX = (1 << (8 * SPI_BYTES)) - 1
 
 # What a security association does to its frames (355.0-B-2 3.4.2.2.2; "none"
-# is the public beacon, which carries only the SPI). The key database entry
-# of the SPI defines it.
+# sends the SPI alone, without any protection). The key database entry of the
+# SPI defines it.
 SERVICE_NONE = "none"
 SERVICE_AUTHENTICATION = "authentication"
 SERVICE_AUTHENTICATED_ENCRYPTION = "authenticated_encryption"

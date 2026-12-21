@@ -81,11 +81,12 @@ class qa_key_database(gr_unittest.TestCase):
         crypt_key = pmt.symbol_to_string(pmt.dict_ref(pmt.car(outputs[0]), pmt.intern("crypt_key"), pmt.PMT_NIL))
         self.assertEqual(crypt_key, "5E" * 32)
 
-    # The beacon's entry has no keys and no counter.
+    # An entry without protection has no keys and no counter; the beacon's
+    # is authenticated.
     def test_005_service_of_the_entry(self):
         for kwargs, spi, service, counted in ((dict(service="authentication"), 1, "authentication", True),
                                               (dict(service="none"), 1, "none", False),
-                                              (dict(db_type=1, yaml_path=str(EXAMPLE_DB)), 1, "none", False),
+                                              (dict(db_type=1, yaml_path=str(EXAMPLE_DB)), 1, "authentication", True),
                                               (dict(db_type=1, yaml_path=str(EXAMPLE_DB)), 2, "authentication", True)):
             (out,) = self._run(key_database(role="tx", **kwargs), self._request(spi=spi), 1)
             found = pmt.dict_ref(pmt.car(out), pmt.intern("sdls_service"), pmt.PMT_NIL)

@@ -38,8 +38,8 @@ as `verification` and `decryption`. A frame whose MAC fails never reaches
 decryption, nor does a replayed one or one on the wrong virtual channel (see
 [sdls_authentication_verify.md](sdls_authentication_verify.md)).
 
-The service comes with each frame's metadata, so one receiver handles
-beacon and session frames mixed. A frame with the service `none` is **not
+The service comes with each frame's metadata, so one receiver handles the
+frames of every SPI mixed. A frame with the service `none` is **not
 authenticated**: whoever uses the output must check `sdls_service` before
 trusting it.
 

@@ -52,7 +52,7 @@ parameters:
   label: SDLS Service
   dtype: enum
   options: ['""', '"authenticated_encryption"', '"authentication"', '"none"']
-  option_labels: [No SDLS, Encryption and Authentication, Authentication only, SPI only (beacon)]
+  option_labels: [No SDLS, Encryption and Authentication, Authentication only, SPI only (no protection)]
   default: '""'
 
 asserts:

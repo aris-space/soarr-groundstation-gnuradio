@@ -229,21 +229,21 @@ class qa_sdls_blocks(gr_unittest.TestCase):
             self.assertTrue(accepted(2**32 - 1))
             self.assertFalse(accepted(2**32 - 1))
 
-    # The beacon has no counter, so its frames can't be checked.
+    # Without a counter (service "none") frames can't be checked.
     def test_018_frames_without_counter_are_not_checked(self):
         block = sdls_authentication_verify()
         meta = metadata(sdls_service=pmt.intern(NONE), auth_key=pmt.PMT_NIL)
         self.assertEqual(len(call(block, pdu(secured("tc", NONE), meta)) + call(block, pdu(secured("tc", NONE), meta))), 2)
 
     # A frame whose SPI belongs to another virtual channel is dropped on
-    # both sides; on RX also with the beacon's service, which has no MAC.
+    # both sides; on RX also with the service "none", which has no MAC.
     def test_019_spi_of_another_virtual_channel(self):
         for frame_type in HEADERS:
             other = metadata(sa_vcid=pmt.from_long(1))
             self.assertEqual(call(sdls_header(frame_type), pdu(HEADERS[frame_type][0] + DATA, other)), [])
             self.assertEqual(call(sdls_authentication_verify(frame_type), pdu(secured(frame_type), other)), [])
-            beacon = metadata(sa_vcid=pmt.from_long(1), sdls_service=pmt.intern(NONE), auth_key=pmt.PMT_NIL)
-            self.assertEqual(call(sdls_authentication_verify(frame_type), pdu(secured(frame_type, NONE), beacon)), [])
+            open_sa = metadata(sa_vcid=pmt.from_long(1), sdls_service=pmt.intern(NONE), auth_key=pmt.PMT_NIL)
+            self.assertEqual(call(sdls_authentication_verify(frame_type), pdu(secured(frame_type, NONE), open_sa)), [])
 
     # Keys already under sdls are kept.
     def test_010_parser_keeps_other_sdls_keys(self):

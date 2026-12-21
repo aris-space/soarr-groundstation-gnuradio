@@ -23,8 +23,8 @@ class sdls_authentication_verify(gr.basic_block):
     another one. The counter of a verified frame goes into the metadata.
 
     The frame's SPI must belong to its virtual channel (355.0-B-2 4.2.4.3),
-    whatever the service: otherwise a forged frame could pick the SPI of
-    the unauthenticated beacon on any channel.
+    whatever the service: otherwise a forged frame could pick the SPI of an
+    unprotected security association on any channel.
 
     A frame whose counter isn't higher than the last one accepted for its
     spacecraft and SPI is dropped too: a recorded frame sent again has a
