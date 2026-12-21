@@ -79,5 +79,6 @@ None currently.
   invalid settings (`test_006`).
 - `python/soarr/tests/qa_tc_segmentation_chain.py` — TX to RX: a 1024-byte
   payload in five frames of at most 256 bytes with consecutive counters
-  (`test_001`), a 10-byte command in a 52-byte frame (`test_002`), and each
+  (`test_001`), a 10-byte command with its CSP header (version 1, 4 bytes) and CRC-32 in a
+  50-byte frame (`test_002`), and each
   frame of a packet lost in turn (`test_003`).

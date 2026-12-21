@@ -88,13 +88,14 @@ class qa_tc_segmentation_chain(gr_unittest.TestCase):
         self.assertEqual([frame[6:12].hex() for frame in frames], [f"0004{counter:08x}" for counter in range(5)])
         self.assertEqual([stats[key] for key in ("original_packets", "received_packets", "bit_errors")], [1, 1, 0])
 
-    # A 10-byte command with its CSP header (6) and CRC-32 (4) is one frame
-    # of 52 bytes.
+    # A 10-byte command with its CSP header (version 1, 4 bytes) and CRC-32
+    # (4) is one frame of 50 bytes: 18 + 2 (encapsulation) + 6 (primary and
+    # segment header) + 6 (security header) + 16 (MAC) + 2 (FECF).
     def test_002_short_command(self):
-        payload = bytes(range(20))
+        payload = bytes(range(18))
         payloads, frames, _ = self._run(payload)
         self.assertEqual(payloads, [payload])
-        self.assertEqual([(len(frame), frame[5]) for frame in frames], [(52, 0xC0)])
+        self.assertEqual([(len(frame), frame[5]) for frame in frames], [(50, 0xC0)])
 
     # One lost frame costs its packet, and only that one.
     def test_003_lost_frame(self):
