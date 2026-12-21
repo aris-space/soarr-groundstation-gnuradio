@@ -4,9 +4,10 @@ Examples for gr-soarr
 Flowgraphs
 ----------
 
-The flowgraphs are named tc_<what>_<backend>: tc = telecommand, then what
-the flowgraph does, then where the signal goes (sim = software only,
-pluto = an ADALM-PLUTO (PlutoSDR) via gr-iio).
+The TC flowgraphs are named tc_<what>_<backend>: tc = telecommand, then
+what the flowgraph does, then where the signal goes (sim = software only,
+pluto = an ADALM-PLUTO (PlutoSDR) via gr-iio). The TM beacon flowgraphs are
+named tm_beacon_<band>; they send to a PlutoSDR or to a file.
 
     tc_loopback_sim.grc   Full TX -> RX chain in software, no SDR needed.
                           A frame is sent every second; each received,
@@ -22,6 +23,9 @@ pluto = an ADALM-PLUTO (PlutoSDR) via gr-iio).
                           frame reassembly, SDLS verification.
     tc_loopback_pluto.grc TX and RX on one PlutoSDR (TX -> RX, e.g. over a
                           cable with an attenuator).
+    tm_beacon_uhf.grc     The SOARR TM beacon on UHF (FSK), as soarr-beacon
+                          specifies it. See "Beacon flowgraphs" below.
+    tm_beacon_sband.grc   The same on S-band (BPSK).
 
 For the PlutoSDR flowgraphs, set the pluto_uri variable to your device (for
 example "ip:192.168.2.1" or "usb:1.5.5"); left empty, the first PlutoSDR
@@ -72,6 +76,38 @@ tc_loopback_sim.grc and tc_loopback_plop_sim.grc run full SDLS (encryption
 and authentication); the PlutoSDR flowgraphs use the SOARR lab setting,
 authentication only. This is the Dummy SDLS Service of the Key Database;
 change it on TX and RX alike.
+
+Beacon flowgraphs
+-----------------
+
+tm_beacon_uhf.grc and tm_beacon_sband.grc send the SOARR TM beacon as
+soarr-beacon (github.com/aris-space/soarr-beacon) specifies it: encapsulation
+packet, TM frame with the callsign HB9HSLU, SDLS authentication, FECF,
+Reed-Solomon (dual basis), the 8-bit randomizer, ASM, the CCSDS
+convolutional code (on S-band after NRZ-M), a 512-symbol preamble, and FSK
+or BPSK from TC PLOP Modulator in PLOP-1 mode. Unmodified gr-satellites 5.9
+decodes them with soarr-beacon's spec/satyaml/SOARR.yml.
+
+Set the variable safe to 1 for the safe beacon or 0 for the nominal one,
+then restart the flowgraph:
+
+                  safe (1)                     nominal (0)
+    frame         223 bytes, interleaving 1    446 bytes, interleaving 2
+    UHF           1200 Bd FSK, +/-900 Hz       9600 Bd FSK, +/-4.8 kHz
+    S-band        600 Bd BPSK                  1200 Bd BPSK
+
+A beacon goes out every beacon_interval seconds (10 by default). The content
+is soarr-beacon's test vector valid/001, a safe beacon; the key is the public
+test key, so soarr-beacon's own tools decode and verify the frames.
+
+The PlutoSDR Sink is enabled. To write complex baseband to a file instead,
+disable it and enable Throttle and File Sink; then decode the file with
+
+    gr_satellites SOARR.yml --rawfile tm_beacon_uhf.cfile --samp_rate 576e3 --iq --hexdump
+
+For the 600 Bd S-band beacon add --fll_bw 5 --costas_bw 10, as soarr-beacon
+recommends. The S-band values, the FSK deviations and the UHF frequency
+offset are still preliminary.
 
 db_client_example.yaml
 ----------------------

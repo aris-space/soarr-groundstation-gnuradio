@@ -12,13 +12,16 @@ SOARR TM signal uses. GRC label **TM Convolutional Encoder**, category
 
 ```
 TX: satellites.encode_rs → tm_randomizer → tm_cadu_framer → tm_convolutional_encoder
-    → cltu_burst_builder (preamble) → (modulator)
+    → plop_modulator (PLOP-1, acquisition sequence = preamble) → SDR
+    or → cltu_burst_builder (preamble) → (another modulator)
 ```
 
 The ASM is inserted before the code (3.2.1), so the encoder covers ASM and
 codeblock. The preamble comes after it, from
-[cltu_burst_builder](cltu_burst_builder.md), so that it reaches the air as
+[cltu_burst_builder](cltu_burst_builder.md) or the modulator, so that it reaches the air as
 alternating symbols: through the encoder, `0x55` would become `0110 0110 …`.
+The beacon flowgraphs (`examples/tm_beacon_*.grc`) take it from
+[plop_modulator](plop_modulator.md)'s acquisition sequence.
 The receiving end is a Viterbi decoder, e.g. gr-satellites' CCSDS
 concatenated deframer.
 

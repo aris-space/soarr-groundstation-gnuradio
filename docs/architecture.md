@@ -226,12 +226,15 @@ Every SOARR TM signal uses CCSDS concatenated coding: after the frame,
 
 ```
 satellites.encode_rs → tm_randomizer → tm_cadu_framer → tm_convolutional_encoder (NRZ-M on S-band)
-→ cltu_burst_builder (preamble) → modulator
+→ plop_modulator (PLOP-1: preamble, FSK or BPSK, zeros between bursts) → SDR
 ```
 
-The preamble is added after the convolutional code, so that it reaches the
-air as alternating symbols. See
-[tm_convolutional_encoder](prd/tm_convolutional_encoder.md).
+The preamble, the modulator's acquisition sequence, is added after the
+convolutional code, so that it reaches the air as alternating symbols. See
+[tm_convolutional_encoder](prd/tm_convolutional_encoder.md). The beacon
+flowgraphs `examples/tm_beacon_uhf.grc` and `tm_beacon_sband.grc` are this
+chain; `python/soarr/tests/qa_soarr_beacon_vectors.py` checks that its
+frames equal soarr-beacon's test vectors byte for byte.
 
 ## Hierarchical blocks
 

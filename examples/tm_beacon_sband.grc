@@ -1,0 +1,650 @@
+options:
+  parameters:
+    author: gr-soarr
+    catch_exceptions: 'True'
+    category: '[GRC Hier Blocks]'
+    cmake_opt: ''
+    comment: ''
+    copyright: ''
+    description: 'Sends the SOARR TM beacon on S-band as the soarr-beacon specification describes it: encapsulation packet, TM frame with the callsign, SDLS authentication, FECF, Reed-Solomon, 8-bit randomizer, ASM, NRZ-M, CCSDS convolutional code, 512-symbol preamble, BPSK. Set safe to 1 for the safe beacon (223-byte frame, 600 Bd) or 0 for the nominal one (446 bytes, interleaving 2, 1200 Bd), and restart. The S-band values are preliminary. The content is soarr-beacon''s test vector valid/001; the key is the public test key. The PlutoSDR Sink is enabled; enable Throttle and File Sink instead to write complex baseband for gr-satellites (--iq) without transmitting.'
+    gen_cmake: 'On'
+    gen_linking: dynamic
+    generate_options: qt_gui
+    hier_block_src_path: '.:'
+    id: tm_beacon_sband
+    max_nouts: '0'
+    output_language: python
+    placement: (0,0)
+    qt_qss_theme: ''
+    realtime_scheduling: ''
+    run: 'True'
+    run_command: '{python} -u {filename}'
+    run_options: prompt
+    sizing_mode: fixed
+    thread_safe_setters: ''
+    title: SOARR beacon transmitter, S-band (BPSK)
+    window_size: (1000,1000)
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 8
+    - 8
+    rotation: 0
+    state: enabled
+blocks:
+- name: snippet_0
+  id: snippet
+  parameters:
+    alias: ''
+    code: 'from gnuradio import gr
+
+      # Set the desired level (e.g., debug, info, warn, error)
+
+      gr.logging().set_default_level(gr.log_levels.info)'
+    comment: ''
+    priority: '0'
+    section: init_before_blocks
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 176
+    - 12
+    rotation: 0
+    state: enabled
+- name: safe
+  id: variable
+  parameters:
+    comment: '1: safe beacon, 0: nominal beacon (restart after a change)'
+    value: '1'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 8
+    - 100
+    rotation: 0
+    state: enabled
+- name: SCID
+  id: variable
+  parameters:
+    comment: test value of soarr-beacon
+    value: '341'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 104
+    - 100
+    rotation: 0
+    state: enabled
+- name: frame_length
+  id: variable
+  parameters:
+    comment: ''
+    value: 223 if safe else 446
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 184
+    - 100
+    rotation: 0
+    state: enabled
+- name: interleave
+  id: variable
+  parameters:
+    comment: Reed-Solomon interleaving depth
+    value: 1 if safe else 2
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 312
+    - 100
+    rotation: 0
+    state: enabled
+- name: baud_rate
+  id: variable
+  parameters:
+    comment: symbols per second on the air, after coding
+    value: 600 if safe else 1200
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 432
+    - 100
+    rotation: 0
+    state: enabled
+- name: samp_rate
+  id: variable
+  parameters:
+    comment: a multiple of every baud rate, above the PlutoSDR's minimum of about 521 kS/s
+    value: 576e3
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 560
+    - 100
+    rotation: 0
+    state: enabled
+- name: s_band_frequency
+  id: variable
+  parameters:
+    comment: ''
+    value: 2403.025e6
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 680
+    - 100
+    rotation: 0
+    state: enabled
+- name: beacon_interval
+  id: variable
+  parameters:
+    comment: seconds between beacons (10-120 s on the satellite, TBD)
+    value: '10'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 816
+    - 100
+    rotation: 0
+    state: enabled
+- name: beacon_payload
+  id: variable
+  parameters:
+    comment: CSP header + protobuf message of soarr-beacon's test vector valid/001
+    value: bytes.fromhex('82AA28000A0F08A08D061002180120901C280F300F1211088827100320A10328E83938AE0340C1011A1408E83910EF011A05B60200A7022203AA0117300522091205F40383025A20012A060801106D2807')
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 8
+    - 172
+    rotation: 0
+    state: enabled
+- name: pluto_uri
+  id: variable
+  parameters:
+    comment: ''
+    value: '""'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 976
+    - 100
+    rotation: 0
+    state: enabled
+- name: tx_attenuation
+  id: variable_qtgui_range
+  parameters:
+    comment: ''
+    gui_hint: ''
+    label: TX Attenuation (dB)
+    min_len: '200'
+    orient: QtCore.Qt.Horizontal
+    rangeType: float
+    start: '0'
+    step: '0.25'
+    stop: '89.75'
+    value: '60'
+    widget: counter_slider
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 1080
+    - 92
+    rotation: 0
+    state: enabled
+- name: blocks_message_strobe_0
+  id: blocks_message_strobe
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    msg: pmt.intern("beacon")
+    period: int(beacon_interval * 1000)
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 16
+    - 300
+    rotation: 0
+    state: enabled
+- name: soarr_data_creator_0
+  id: soarr_data_creator
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    data: beacon_payload
+    data_length_bytes: '64'
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    mode: '0'
+    payload_source: manual
+    scid: SCID
+    sdls_counter: '0'
+    spi: '1'
+    vcid: '1'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 232
+    - 284
+    rotation: 0
+    state: enabled
+- name: soarr_encapsulation_header_0
+  id: soarr_encapsulation_header
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    user_defined_field: '0'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 488
+    - 300
+    rotation: 0
+    state: enabled
+- name: soarr_tm_frame_encoder_0
+  id: soarr_tm_frame_encoder
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    fecf: 'True'
+    frame_length: frame_length
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    ocf: 'False'
+    ocf_value: '0'
+    scid: SCID
+    sdls_service: '"authentication"'
+    secondary_header: 'True'
+    secondary_header_data: 48423948534C55
+    vcid: '1'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 704
+    - 268
+    rotation: 0
+    state: enabled
+- name: soarr_key_database_0
+  id: soarr_key_database
+  parameters:
+    affinity: ''
+    alias: ''
+    auto_reset_counters: 'False'
+    comment: ''
+    db_type: '0'
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    role: '"tx"'
+    scid: SCID
+    service: '"authentication"'
+    spi: '1'
+    vcid: '1'
+    yaml_path: ''
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 984
+    - 268
+    rotation: 0
+    state: enabled
+- name: soarr_sdls_apply_0
+  id: soarr_sdls_apply
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    frame_type: '"tm"'
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    nonce_hex: '0'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 1248
+    - 300
+    rotation: 0
+    state: enabled
+- name: digital_crc_append_0
+  id: digital_crc_append
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    final_xor: '0x0000'
+    initial_value: '0xFFFF'
+    input_reflected: 'False'
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    num_bits: '16'
+    poly: '0x1021'
+    result_reflected: 'False'
+    skip_header_bytes: '0'
+    swap_endianness: 'False'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 16
+    - 476
+    rotation: 0
+    state: enabled
+- name: satellites_encode_rs_ccsds_0
+  id: satellites_encode_rs_ccsds
+  parameters:
+    alias: ''
+    basis: 'True'
+    comment: ''
+    interleave: interleave
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 296
+    - 484
+    rotation: 0
+    state: enabled
+- name: soarr_tm_randomizer_0
+  id: soarr_tm_randomizer
+  parameters:
+    affinity: ''
+    alias: ''
+    codeblock_length: '255'
+    comment: ''
+    length_check: 'False'
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    register_length: '8'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 520
+    - 476
+    rotation: 0
+    state: enabled
+- name: soarr_tm_cadu_framer_0
+  id: soarr_tm_cadu_framer
+  parameters:
+    affinity: ''
+    alias: ''
+    asm: '"1ACFFC1D"'
+    codeblock_length: '255'
+    comment: ''
+    length_check: 'False'
+    maxoutbuf: '0'
+    minoutbuf: '0'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 760
+    - 476
+    rotation: 0
+    state: enabled
+- name: soarr_tm_convolutional_encoder_0
+  id: soarr_tm_convolutional_encoder
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    nrzm: 'True'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 1000
+    - 484
+    rotation: 0
+    state: enabled
+- name: soarr_plop_modulator_0
+  id: soarr_plop_modulator
+  parameters:
+    acquisition_length: '64'
+    affinity: ''
+    alias: ''
+    amplitude: '1.0'
+    comment: ''
+    differential: 'False'
+    excess_bw: '0.35'
+    fill_byte: '0xAA'
+    gaussian_bt: '0.0'
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    mode: '1'
+    modulation: '"bpsk"'
+    modulation_index: '1.0'
+    samples_per_symbol: int(samp_rate / baud_rate)
+    tail_length: '0'
+    zero_gaps: 'True'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 1248
+    - 452
+    rotation: 0
+    state: enabled
+- name: iio_pluto_sink_0
+  id: iio_pluto_sink
+  parameters:
+    affinity: ''
+    alias: ''
+    attenuation1: tx_attenuation
+    bandwidth: int(samp_rate)
+    buffer_size: '32768'
+    comment: ''
+    cyclic: 'False'
+    filter: ''
+    filter_source: '''Auto'''
+    fpass: '0'
+    frequency: int(s_band_frequency)
+    fstop: '0'
+    len_tag_key: ''
+    samplerate: int(samp_rate)
+    type: fc32
+    uri: pluto_uri
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 1560
+    - 588
+    rotation: 0
+    state: enabled
+- name: qtgui_sink_x_0
+  id: qtgui_sink_x
+  parameters:
+    affinity: ''
+    alias: ''
+    bw: samp_rate
+    comment: ''
+    fc: s_band_frequency
+    fftsize: '256'
+    gui_hint: 0,0
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    name: '"Beacon"'
+    plotconst: 'True'
+    plotfreq: 'True'
+    plottime: 'True'
+    plotwaterfall: 'True'
+    rate: '10'
+    showports: 'False'
+    showrf: 'True'
+    type: complex
+    wintype: window.WIN_BLACKMAN_hARRIS
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 1560
+    - 420
+    rotation: 0
+    state: enabled
+- name: blocks_throttle2_0
+  id: blocks_throttle2
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    ignoretag: 'True'
+    limit: auto
+    maximum: '0.1'
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    samples_per_second: samp_rate
+    type: complex
+    vlen: '1'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 1560
+    - 772
+    rotation: 0
+    state: disabled
+- name: blocks_file_sink_0
+  id: blocks_file_sink
+  parameters:
+    affinity: ''
+    alias: ''
+    append: 'False'
+    comment: ''
+    file: '"tm_beacon_sband.cfile"'
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    type: complex
+    unbuffered: 'False'
+    vlen: '1'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate:
+    - 1792
+    - 764
+    rotation: 0
+    state: disabled
+
+connections:
+- - blocks_message_strobe_0
+  - strobe
+  - soarr_data_creator_0
+  - ping
+- - soarr_data_creator_0
+  - out
+  - soarr_encapsulation_header_0
+  - in
+- - soarr_encapsulation_header_0
+  - out
+  - soarr_tm_frame_encoder_0
+  - in
+- - soarr_tm_frame_encoder_0
+  - out
+  - soarr_key_database_0
+  - in
+- - soarr_key_database_0
+  - out
+  - soarr_sdls_apply_0
+  - in
+- - soarr_sdls_apply_0
+  - out
+  - digital_crc_append_0
+  - in
+- - digital_crc_append_0
+  - out
+  - satellites_encode_rs_ccsds_0
+  - in
+- - satellites_encode_rs_ccsds_0
+  - out
+  - soarr_tm_randomizer_0
+  - in
+- - soarr_tm_randomizer_0
+  - out
+  - soarr_tm_cadu_framer_0
+  - in
+- - soarr_tm_cadu_framer_0
+  - out
+  - soarr_tm_convolutional_encoder_0
+  - in
+- - soarr_tm_convolutional_encoder_0
+  - out
+  - soarr_plop_modulator_0
+  - in
+- - soarr_plop_modulator_0
+  - '0'
+  - iio_pluto_sink_0
+  - '0'
+- - soarr_plop_modulator_0
+  - '0'
+  - qtgui_sink_x_0
+  - '0'
+- - soarr_plop_modulator_0
+  - '0'
+  - blocks_throttle2_0
+  - '0'
+- - blocks_throttle2_0
+  - '0'
+  - blocks_file_sink_0
+  - '0'
+
+metadata:
+  file_format: 1
+  grc_version: 3.10.12.0
