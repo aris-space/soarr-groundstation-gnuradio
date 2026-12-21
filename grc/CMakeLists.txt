@@ -38,6 +38,7 @@ install(FILES
     soarr_tc_frame_decoder.block.yml
     soarr_tm_randomizer.block.yml
     soarr_tm_cadu_framer.block.yml
+    soarr_tm_convolutional_encoder.block.yml
     soarr_tm_frame_encoder.block.yml
     soarr_tm_frame_decoder.block.yml
     soarr_acquisition_idle_sequencer.block.yml

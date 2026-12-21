@@ -20,7 +20,7 @@ development setup, and the decision records and PRDs that back them.
    - [0008 — Python folders follow the GRC tree](adr/0008-python-folders-follow-the-grc-tree.md)
    - [0009 — No COP-1 on the TC link](adr/0009-no-cop-1.md)
    - [0010 — SDLS on whole frames, service per SPI](adr/0010-sdls-on-whole-frames.md)
-5. `prd/` — one requirements doc per block (35 total, written in
+5. `prd/` — one requirements doc per block (36 total, written in
    signal-flow order):
    - [encapsulation_header](prd/encapsulation_header.md)
    - [sdls_encryption](prd/sdls_encryption.md)
@@ -56,6 +56,7 @@ development setup, and the decision records and PRDs that back them.
    - [tm_frame_encoder](prd/tm_frame_encoder.md) (TM)
    - [tm_randomizer](prd/tm_randomizer.md) (TM)
    - [tm_cadu_framer](prd/tm_cadu_framer.md) (TM)
+   - [tm_convolutional_encoder](prd/tm_convolutional_encoder.md) (TM)
    - [tm_frame_decoder](prd/tm_frame_decoder.md) (TM)
 
 Open bugs, design questions, and test-coverage gaps are tracked as
@@ -70,7 +71,7 @@ docs/
 ├── development.md
 ├── coding-standards.md
 ├── adr/                 ten accepted ADRs
-├── prd/                 one per block, 35 total
+├── prd/                 one per block, 36 total
 ├── doxygen/             gr_modtool Doxygen setup (C++ API docs)
 ├── CMakeLists.txt       builds doxygen/ when ENABLE_DOXYGEN is on
 └── README.soarr         gr_modtool-generated module readme

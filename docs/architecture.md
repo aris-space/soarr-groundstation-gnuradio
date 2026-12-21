@@ -220,6 +220,19 @@ SDLS and the CRC add (its `sdls_service`). The Key Database follows it, so that
 every frame of a split packet gets its own counter.
 `python/soarr/tests/qa_tm_sdls_chain.py` runs this chain.
 
+### TM coding
+
+Every SOARR TM signal uses CCSDS concatenated coding: after the frame,
+
+```
+satellites.encode_rs → tm_randomizer → tm_cadu_framer → tm_convolutional_encoder (NRZ-M on S-band)
+→ cltu_burst_builder (preamble) → modulator
+```
+
+The preamble is added after the convolutional code, so that it reaches the
+air as alternating symbols. See
+[tm_convolutional_encoder](prd/tm_convolutional_encoder.md).
+
 ## Hierarchical blocks
 
 The chains above are also available as hierarchical blocks, each a fixed

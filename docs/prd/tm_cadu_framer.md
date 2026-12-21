@@ -14,6 +14,7 @@ Deframer.
 ```
 TX: (Reed-Solomon encoder) → tm_randomizer → tm_cadu_framer → (modulator)
                                                         └→ cltu_burst_builder (Burst Builder) for bursts
+    with convolutional coding: tm_cadu_framer → tm_convolutional_encoder → cltu_burst_builder
 ```
 
 The ASM is attached after randomizing and is itself not randomized

@@ -1,0 +1,38 @@
+id: soarr_tm_convolutional_encoder
+label: TM Convolutional Encoder
+category: '[Soarr]/TM (Telemetry)/Convolutional'
+
+templates:
+  imports: from gnuradio import soarr
+  make: soarr.tm_convolutional_encoder(${nrzm})
+
+parameters:
+- id: nrzm
+  label: NRZ-M
+  dtype: enum
+  options: ['False', 'True']
+  option_labels: ['No', 'Yes']
+  default: 'False'
+
+inputs:
+- label: in
+  domain: message
+  optional: 0
+
+outputs:
+- label: out
+  domain: message
+  optional: 0
+
+documentation: |-
+  Encodes CADUs with the CCSDS basic convolutional code (131.0-B-5 3.3): rate 1/2, constraint length 7, G1 = 171 and G2 = 133 (octal), G1 first, G2 inverted. This is what gr-satellites calls "CCSDS".
+
+  NRZ-M: differential encoding before the code (131.0-B-5 3.3.3), so that a BPSK receiver works with either carrier phase. The SOARR S-band beacons use it, the UHF ones don't.
+
+  The encoder keeps its state from one CADU to the next while burst_more is set in the metadata, and starts each burst from all zeros. The preamble goes after this block (Burst Builder), so that it reaches the air uncoded.
+
+  Ports:
+  - in: one CADU (ASM + codeblock) as packed bytes, from TM CADU Framer.
+  - out: the code symbols packed as bytes, twice as long, for Burst Builder and the modulator; metadata unchanged.
+
+file_format: 1

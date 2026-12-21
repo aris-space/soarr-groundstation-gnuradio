@@ -67,6 +67,7 @@ from .tc.acquisition_idle_sequencer import acquisition_idle_sequencer
 
 from .tm.tm_randomizer import tm_randomizer
 from .tm.tm_cadu_framer import tm_cadu_framer
+from .tm.tm_convolutional_encoder import tm_convolutional_encoder
 from .tm.tm_frame_encoder import tm_frame_encoder
 from .tm.tm_frame_decoder import tm_frame_decoder
 

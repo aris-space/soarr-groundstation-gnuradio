@@ -76,6 +76,7 @@ gr_python_install(FILES tm/__init__.py
     tm/tm_packets.py
     tm/tm_randomizer.py
     tm/tm_cadu_framer.py
+    tm/tm_convolutional_encoder.py
     tm/tm_frame_encoder.py
     tm/tm_frame_decoder.py
     DESTINATION ${GR_PYTHON_DIR}/gnuradio/soarr/tm)
