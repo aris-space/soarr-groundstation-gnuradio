@@ -9,7 +9,7 @@ Field (FECF). GRC label **TM Frame Encoder**, category
 `[Soarr]/TM (Telemetry)/Frame` — the TM counterpart of
 `tc_primary_header`, with the splitting into frames that TM needs. The
 defaults are the SOARR downlink's: 223 bytes, a secondary header with the
-callsign, an FECF, no OCF.
+callsign HB9HSLU, an FECF, no OCF.
 
 ## Pipeline position
 
@@ -41,7 +41,7 @@ burst.
 | `vcid` | int | `0` | Virtual Channel ID, 3 bits (0–7), used when the metadata carries none; otherwise `ValueError`. |
 | `frame_length` | int | `223` | The fixed frame length in bytes (4.1.1.2). 223 × interleaving depth fills Reed-Solomon (255,223) codewords; a shorter frame gives a shortened codeblock. At most 2048, and at least one byte more than the headers, OCF and FECF together; otherwise `ValueError`. |
 | `secondary_header` | bool | `True` | Adds a Transfer Frame Secondary Header (4.1.3) and sets its flag. |
-| `secondary_header_data` | str | `"4E3043414C4C"` | Its data field in hexadecimal, 1–63 bytes: for SOARR the callsign in ASCII, which every frame must carry. The default is the placeholder `N0CALL`; set the real callsign before transmitting. It is used when the metadata carries none; only with `secondary_header`. Otherwise `ValueError`. GRC shows it only while the secondary header is enabled. |
+| `secondary_header_data` | str | `"48423948534C55"` | Its data field in hexadecimal, 1–63 bytes: for SOARR the callsign in ASCII, which every frame must carry. The default is SOARR's callsign `HB9HSLU`, which makes the secondary header 8 bytes. It is used when the metadata carries none; only with `secondary_header`. Otherwise `ValueError`. GRC shows it only while the secondary header is enabled. |
 | `ocf` | bool | `False` | Adds a 4-byte Operational Control Field (4.1.5) and sets its flag. SOARR doesn't use it: without COP-1 there is no CLCW to carry. |
 | `ocf_value` | int | `0` | Its content (e.g. a CLCW), 0–`0xFFFFFFFF`, used when the metadata carries none; only with `ocf`. Otherwise `ValueError`. GRC shows it only while the OCF is enabled. |
 | `fecf` | bool | `True` | Adds the 2-byte FECF (4.1.6): CRC-16/CCITT-FALSE over the whole frame before it, the same CRC as the TC FECF (`fecf.fecf_crc`). With `sdls_service` the block only leaves room for it: `digital.crc_append` adds it after SDLS. |

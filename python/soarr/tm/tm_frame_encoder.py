@@ -24,9 +24,9 @@ FHP_NO_PACKET_START = 0x7FF  # 132.0-B-3 4.1.2.7.6.4
 SEGMENT_LENGTH_ID = 0b11     # 132.0-B-3 4.1.2.7.5.2, synchronization flag 0
 IDLE_PACKET = 0xE0  # CCSDS 133.1-B: a one-byte Encapsulation Idle Packet
 BURST_MORE = pmt.intern("burst_more")
-# The callsign in the secondary header until the real one is set: "N0CALL",
-# the usual placeholder, which no station has.
-CALLSIGN_PLACEHOLDER = "4E3043414C4C"
+# SOARR's callsign, HB9HSLU in ASCII, which every TM frame carries in its
+# secondary header.
+SOARR_CALLSIGN = "48423948534C55"
 
 
 class tm_frame_encoder(gr.basic_block):
@@ -54,7 +54,7 @@ class tm_frame_encoder(gr.basic_block):
     """
 
     def __init__(self, scid: int = 0x0, vcid: int = 0x0, frame_length: int = 223,
-                 secondary_header: bool = True, secondary_header_data: str = CALLSIGN_PLACEHOLDER,
+                 secondary_header: bool = True, secondary_header_data: str = SOARR_CALLSIGN,
                  ocf: bool = False, ocf_value: int = 0x0, fecf: bool = True,
                  sdls_service: str = ""):
         """
@@ -69,7 +69,7 @@ class tm_frame_encoder(gr.basic_block):
             secondary_header_data (str): its data field in hexadecimal, 1 to
                 63 bytes, used when the metadata carries none; only with
                 secondary_header. For SOARR the callsign in ASCII; the
-                default is the placeholder "N0CALL".
+                default is SOARR's, "HB9HSLU".
             ocf (bool): add an Operational Control Field.
             ocf_value (int): its 4 bytes, used when the metadata carries
                 none; only with ocf.

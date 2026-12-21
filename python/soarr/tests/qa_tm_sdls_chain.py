@@ -82,8 +82,9 @@ class qa_tm_sdls_chain(gr_unittest.TestCase):
             payloads, frames = self._run(spi)
             self.assertEqual(payloads, [PAYLOAD], service)
             self.assertEqual([len(frame) for frame in frames], [223] * 3)
-            self.assertEqual([int.from_bytes(frame[13:15], "big") for frame in frames], [spi] * 3)  # after the headers
-            self.assertEqual([int.from_bytes(frame[15:19], "big") for frame in frames], [0, 1, 2])  # one counter per frame
+            start = 6 + 8  # after the primary header and the secondary header with the callsign
+            self.assertEqual([int.from_bytes(frame[start:start + 2], "big") for frame in frames], [spi] * 3)
+            self.assertEqual([int.from_bytes(frame[start + 2:start + 6], "big") for frame in frames], [0, 1, 2])  # one counter per frame
 
     # A changed byte - data, or the VCID in the header - is found by the
     # FECF; the MAC behind it is tested in qa_sdls_blocks.

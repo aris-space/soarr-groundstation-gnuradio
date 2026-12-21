@@ -323,14 +323,14 @@ class qa_tm_frame_encoder(gr_unittest.TestCase):
                 _encoder(**kwargs)
 
     # The SOARR downlink frame: 223 bytes, the callsign in the secondary
-    # header, a CRC-16, no OCF. 208 bytes remain for the packet.
+    # header, a CRC-16, no OCF. 207 bytes remain for the packet.
     def test_016_defaults(self):
-        (frame,) = self._run(tm_frame_encoder(), self._pdu(_packet(208)))
+        (frame,) = self._run(tm_frame_encoder(), self._pdu(_packet(207)))
         payload = self._payload(frame)
         self.assertEqual(len(payload), 223)
         self.assertEqual((payload[1] & 1, payload[4] >> 7), (0, 1))  # OCF flag, secondary header flag
-        self.assertEqual(payload[6:13], b"\x06N0CALL")
-        self.assertEqual(payload[13:221], _packet(208))
+        self.assertEqual(payload[6:14], b"\x07HB9HSLU")
+        self.assertEqual(payload[14:221], _packet(207))
         self.assertEqual(int.from_bytes(payload[221:], "big"), _crc16(payload[:221]))
 
 

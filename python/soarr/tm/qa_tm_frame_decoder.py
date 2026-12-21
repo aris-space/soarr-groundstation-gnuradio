@@ -348,7 +348,7 @@ class qa_tm_frame_decoder(gr_unittest.TestCase):
         self.assertEqual(self._packets(published), [packet])
         (msg,) = published["out"]
         secondary = pmt.dict_ref(pmt.car(msg), pmt.intern("secondary_header"), pmt.PMT_NIL)
-        self.assertEqual(bytes(pmt.u8vector_elements(secondary)), b"N0CALL")
+        self.assertEqual(bytes(pmt.u8vector_elements(secondary)), b"HB9HSLU")
 
 
 if __name__ == '__main__':
