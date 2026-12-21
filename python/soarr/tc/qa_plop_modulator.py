@@ -98,6 +98,44 @@ class qa_plop_modulator(gr_unittest.TestCase):
         self.assertEqual(data[start - 4:start], fill * 4)
         self.assertEqual(data[start + len(CLTU):start + len(CLTU) + 4], fill * 4)
 
+    def _fsk_burst(self, data, **kwargs):
+        """One PLOP-1 FSK burst of data, without acquisition sequence and
+        tail; its samples."""
+        mod = plop_modulator(mode=1, samples_per_symbol=SPS, differential=False, acquisition_length=0, tail_length=0,
+                             modulation="fsk", **kwargs)
+        mod.handle_cltu(pdu(data))
+        samples, tags = self._run(mod, [], settle=0.2)
+        self.assertEqual(self._tags(tags, "tx_sob"), [0])
+        return samples
+
+    # Continuous-phase FSK: constant envelope, and over each symbol the phase
+    # turns by pi * h, up for a 1 (the higher frequency), down for a 0.
+    def test_011_fsk_phase_per_symbol(self):
+        data = bytes([0b10110010, 0x0F, 0xA5])
+        for h in (0.5, 1.0, 1.5):
+            samples = self._fsk_burst(data, modulation_index=h)
+            self.assertTrue(np.allclose(np.abs(samples), 1.0, atol=1e-5))
+            steps = np.angle(samples[1:] * np.conj(samples[:-1]))
+            steps = np.concatenate(([np.angle(samples[0])], steps))  # the phase starts at 0
+            turns = steps[:len(data) * 8 * SPS].reshape(-1, SPS).sum(axis=1)
+            bits = np.unpackbits(np.frombuffer(data, dtype=np.uint8))
+            self.assertTrue(np.allclose(turns, np.where(bits == 1, 1, -1) * np.pi * h, atol=1e-4), f"h={h}")
+
+    # GFSK: the Gaussian filter smooths the frequency, so no sample turns the
+    # phase by more than plain FSK would, a long run of one symbol reaches the
+    # full deviation, and the bits can still be read at the symbol centres.
+    def test_012_gfsk(self):
+        data = bytes([0x00, 0xFF, 0b01010011, 0xFF, 0x00])
+        samples = self._fsk_burst(data, modulation_index=0.5, gaussian_bt=0.5)
+        self.assertTrue(np.allclose(np.abs(samples), 1.0, atol=1e-5))
+        frequency = np.angle(samples[1:] * np.conj(samples[:-1])) / (np.pi * 0.5 / SPS)  # in units of the deviation
+        self.assertLessEqual(np.max(np.abs(frequency)), 1 + 1e-6)
+        self.assertAlmostEqual(np.max(frequency), 1.0, places=4)
+        self.assertAlmostEqual(np.min(frequency), -1.0, places=4)
+        delay = 2 * SPS  # half the Gaussian filter
+        centres = frequency[delay + SPS // 2::SPS][:len(data) * 8]
+        self.assertEqual(list((centres > 0).astype(int)), list(np.unpackbits(np.frombuffer(data, dtype=np.uint8))))
+
     # CLTUs queued together are separated by idle (231.0-B-4 7.5.2). Both
     # are queued before the carrier starts, so nothing else comes between.
     def test_010_plop2_idle_between_cltus(self):
@@ -137,7 +175,8 @@ class qa_plop_modulator(gr_unittest.TestCase):
 
     def test_007_invalid_parameters_raise(self):
         for kwargs in ({"mode": 3}, {"samples_per_symbol": 1}, {"excess_bw": 0},
-                       {"acquisition_length": -1}, {"tail_length": -1}, {"fill_byte": 256}):
+                       {"acquisition_length": -1}, {"tail_length": -1}, {"fill_byte": 256},
+                       {"modulation": "gmsk"}, {"modulation_index": 0}, {"modulation_index": 5}, {"gaussian_bt": -0.1}):
             with self.subTest(**kwargs):
                 with self.assertRaises(ValueError):
                     plop_modulator(**kwargs)

@@ -4,7 +4,7 @@ category: '[Soarr]/TC (Telecommand)/PLOP'
 
 templates:
   imports: from gnuradio import soarr
-  make: soarr.plop_modulator(${mode}, ${samples_per_symbol}, ${excess_bw}, ${differential}, ${acquisition_length}, ${tail_length}, ${fill_byte}, ${amplitude}, ${zero_gaps})
+  make: soarr.plop_modulator(${mode}, ${samples_per_symbol}, ${excess_bw}, ${differential}, ${acquisition_length}, ${tail_length}, ${fill_byte}, ${amplitude}, ${zero_gaps}, ${modulation}, ${modulation_index}, ${gaussian_bt})
   callbacks:
   - set_mode(${mode})
 
@@ -17,10 +17,27 @@ parameters:
   label: Samples per Symbol
   dtype: int
   default: 40
+- id: modulation
+  label: Modulation
+  dtype: enum
+  options: ['"bpsk"', '"fsk"']
+  option_labels: [BPSK, FSK]
+  default: '"bpsk"'
 - id: excess_bw
   label: Excess Bandwidth
   dtype: float
   default: 0.35
+  hide: ${ 'none' if modulation == '"bpsk"' else 'all' }
+- id: modulation_index
+  label: Modulation Index
+  dtype: float
+  default: 1.0
+  hide: ${ 'none' if modulation == '"fsk"' else 'all' }
+- id: gaussian_bt
+  label: Gaussian BT (0 = FSK)
+  dtype: float
+  default: 0.0
+  hide: ${ 'none' if modulation == '"fsk"' else 'all' }
 - id: differential
   label: Differential Encoding
   dtype: enum
@@ -56,6 +73,8 @@ asserts:
 - ${ excess_bw > 0 and excess_bw <= 1 }
 - ${ acquisition_length >= 0 and tail_length >= 0 }
 - ${ fill_byte >= 0 and fill_byte <= 0xFF }
+- ${ modulation_index > 0 and modulation_index <= 4 }
+- ${ gaussian_bt >= 0 }
 
 inputs:
 - label: in
@@ -71,7 +90,9 @@ outputs:
   dtype: complex
 
 documentation: |-
-  BPSK-modulates CLTUs for the SDR with switchable CCSDS physical layer operations procedure (PLOP), at low latency.
+  BPSK- or FSK-modulates CLTUs for the SDR with switchable CCSDS physical layer operations procedure (PLOP), at low latency. In PLOP-1 it is a burst modulator for any byte PDU, e.g. the SOARR TM beacons.
+
+  Modulation: BPSK with root-raised-cosine pulses (Excess Bandwidth), or continuous-phase FSK, where a 1 is the higher frequency: Modulation Index h sets the deviation to h x symbol rate / 2, Gaussian BT > 0 makes it GFSK.
 
   PLOP Mode:
   - 1 = PLOP-1: each CLTU is one burst (acquisition sequence + CLTU + idle tail) with tx_sob/tx_eob tags; nothing in between, so a USRP switches the transmitter off and the TX/RX port is free for receiving. An SDR that transmits continuously (PlutoSDR) needs a steady stream: set PLOP-1 Gaps to Zeros, and the block outputs zeros between the bursts.

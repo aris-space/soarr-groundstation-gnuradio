@@ -2,11 +2,12 @@
 
 ## Purpose
 
-BPSK-modulates CLTUs into the SDR's sample stream in either CCSDS
+BPSK- or FSK-modulates CLTUs into the SDR's sample stream in either CCSDS
 231.0-B physical layer operations procedure, switchable while the
 flowgraph runs: PLOP-1 (one burst per CLTU, transmitter off in between)
 or PLOP-2 (continuous carrier with the idle sequence). The low-latency
-end of the TX chain. See [architecture.md](../architecture.md).
+end of the TX chain. In PLOP-1 it is a burst modulator for any byte PDU,
+which the SOARR TM beacons use too (FSK on UHF, BPSK on S-band). See [architecture.md](../architecture.md).
 
 ## Pipeline position
 
@@ -37,14 +38,17 @@ receiver's DSP chain instead.
 | Name | Type | Default | Notes |
 |---|---|---|---|
 | `mode` | int | `2` | `1` = PLOP-1, `2` = PLOP-2. Runtime-settable via `set_mode()` (GRC callback, e.g. a QT chooser) or the `mode` port. Raises `ValueError` otherwise. |
-| `samples_per_symbol` | int | `40` | Samples per BPSK symbol (sample rate / symbol rate). Raises `ValueError` below `2`. |
-| `excess_bw` | float | `0.35` | Root-raised-cosine roll-off. Raises `ValueError` outside `(0, 1]`. |
-| `differential` | bool | `True` | Differential encoding (NRZ-M), matching a differential BPSK receiver. |
+| `samples_per_symbol` | int | `40` | Samples per symbol (sample rate / symbol rate). Raises `ValueError` below `2`. |
+| `excess_bw` | float | `0.35` | BPSK only: root-raised-cosine roll-off. Raises `ValueError` outside `(0, 1]`. |
+| `differential` | bool | `True` | Differential encoding (NRZ-M), matching a differential receiver. Off where NRZ-M happens earlier, as before the convolutional code of the TM beacons. |
 | `acquisition_length` | int | `64` | Acquisition sequence bytes at every carrier start — size it to the on-board receiver's lock time. |
 | `tail_length` | int | `4` | Idle bytes before the carrier ends. |
 | `fill_byte` | int | `0xAA` | Acquisition/idle/tail byte; with `differential` it is `0xFF`, which becomes alternating symbols on the channel. |
 | `amplitude` | float | `1.0` | Output amplitude of a full-scale symbol. |
 | `zero_gaps` | bool | `False` | In PLOP-1, output zeros between bursts instead of nothing — for an SDR that transmits continuously and needs a steady sample stream (PlutoSDR). The bursts and their tags are the same either way. GRC: **PLOP-1 Gaps**, "Nothing (burst SDR, e.g. USRP)" or "Zeros (continuous SDR, e.g. PlutoSDR)". |
+| `modulation` | str | `"bpsk"` | `"bpsk"` or `"fsk"`; anything else raises `ValueError`. Appended after `zero_gaps`, so positional calls of the BPSK block stay valid. |
+| `modulation_index` | float | `1.0` | FSK only: h, the frequency shift between a 0 and a 1 relative to the symbol rate; the deviation is h × symbol rate / 2 (UHF beacon: 1.5 at 1200 Bd, 1 at 9600 Bd). Raises `ValueError` outside `(0, 4]`. |
+| `gaussian_bt` | float | `0.0` | FSK only: `0` for plain FSK, otherwise the bandwidth-time product of a Gaussian filter (GFSK, e.g. `0.5` for COM's uplink). Raises `ValueError` if negative. |
 
 ## Behavior / edge cases / current error handling
 
@@ -97,6 +101,16 @@ when` for both handlers, `Args`/`Returns` for `work`.
 **Naming**: file, class, GRC block-id, every parameter, and the handler
 methods are snake_case.
 
+**FSK** (`modulation="fsk"`): the bits (after optional NRZ-M) become ±1
+held for one symbol, a 1 the higher frequency; with `gaussian_bt` a
+Gaussian filter spanning 4 symbols smooths them (GFSK), normalised so a long
+run of one symbol reaches the full deviation. A phase accumulator turns
+them into a constant-envelope signal: one symbol at ±1 turns the phase by
+±π·h. The accumulator carries over between CLTUs and idle chunks, like the
+BPSK filter state, so the carrier stays phase-continuous; it restarts at 0
+with every carrier start. Plain FSK has no filter to ring out at the end of
+a burst.
+
 ## CCSDS reference
 
 CCSDS 231.0-B (TC Synchronization and Channel Coding), physical layer
@@ -113,8 +127,8 @@ the test suite.
 
 ## Test coverage
 
-- `python/soarr/tc/qa_plop_modulator.py` — 11 test methods (`test_instance`
-  + `test_001`–`test_010`): PLOP-1 bursts with `tx_sob`/`tx_eob` and
+- `python/soarr/tc/qa_plop_modulator.py` — 13 test methods (`test_instance`
+  + `test_001`–`test_012`): PLOP-1 bursts with `tx_sob`/`tx_eob` and
   nothing between them (`test_001`), a PLOP-1 burst demodulating to
   acquisition + CLTU + tail with an ideal matched-filter receiver
   (`test_002`), a PLOP-2 carrier starting with the acquisition sequence
@@ -126,7 +140,10 @@ the test suite.
   filling PLOP-1 gaps with zeros — before and after a burst, and after a
   PLOP-2 → 1 switch — with the burst and its tags unchanged
   (`test_009`), and idle between two PLOP-2 CLTUs queued together
-  (`test_010`).
+  (`test_010`), FSK turning the phase by exactly ±π·h per symbol with a
+  constant envelope for h = 0.5, 1 and 1.5 (`test_011`), and GFSK reaching
+  the full deviation, never exceeding it, and keeping the bits readable at
+  the symbol centres (`test_012`).
 - `examples/tc_loopback_plop_sim.grc` — through the receiver's real DSP
   chain (FIR, AGC, FLL, RRC, symbol sync, Costas, differential decoding)
   with noise and a frequency offset, switched PLOP-2 → PLOP-1 → PLOP-2

@@ -20,13 +20,18 @@ BYTE_MIN = 0x00
 BYTE_MAX = 0xFF
 IDLE_CHUNK_BYTES = 8  # idle bytes modulated per step while the PLOP-2 carrier idles
 IDLE_WAIT_S = 0.01    # how long work() waits for a CLTU or mode change when there is nothing to send
+BPSK = "bpsk"
+FSK = "fsk"
+MODULATIONS = (BPSK, FSK)
+GAUSSIAN_SPAN = 4  # symbols the Gaussian filter of GFSK spans
 
 
 class plop_modulator(gr.sync_block):
     """
-    BPSK-modulate CLTUs for the SDR with switchable CCSDS 231.0-B physical
-    layer operations procedure (PLOP) - the low-latency transmitter end of
-    the TX chain.
+    BPSK- or FSK-modulate CLTUs for the SDR with switchable CCSDS 231.0-B
+    physical layer operations procedure (PLOP) - the low-latency
+    transmitter end of the TX chain. In PLOP-1 it is a burst modulator for
+    any byte PDU, e.g. the SOARR TM beacons.
 
     - PLOP-1: each CLTU is sent as one burst (acquisition sequence, CLTU,
       idle tail), marked with tx_sob/tx_eob tags; between bursts the block
@@ -40,8 +45,8 @@ class plop_modulator(gr.sync_block):
       the idle tail (tx_eob).
 
     Acquisition, idle, and CLTU bits go through one continuous differential
-    encoder and pulse-shaping filter, so switching between them keeps the
-    carrier phase-continuous. Idle is generated only as the SDR consumes
+    encoder and pulse-shaping filter (and, for FSK, one phase accumulator),
+    so switching between them keeps the carrier phase-continuous. Idle is generated only as the SDR consumes
     samples, so a new CLTU waits behind at most one sample buffer (about
     20 ms at 400 kS/s) instead of queued idle bytes.
 
@@ -50,14 +55,16 @@ class plop_modulator(gr.sync_block):
 
     def __init__(self, mode:int=PLOP2, samples_per_symbol:int=40, excess_bw:float=0.35,
                  differential:bool=True, acquisition_length:int=64, tail_length:int=4,
-                 fill_byte:int=0xAA, amplitude:float=1.0, zero_gaps:bool=False):
+                 fill_byte:int=0xAA, amplitude:float=1.0, zero_gaps:bool=False,
+                 modulation:str=BPSK, modulation_index:float=1.0, gaussian_bt:float=0.0):
         """
         Args:
             mode (int): 1 = PLOP-1 (bursts), 2 = PLOP-2 (continuous carrier).
-            samples_per_symbol (int): output samples per BPSK symbol.
-            excess_bw (float): root-raised-cosine roll-off (0 < excess_bw <= 1).
+            samples_per_symbol (int): output samples per symbol.
+            excess_bw (float): BPSK only: root-raised-cosine roll-off
+                (0 < excess_bw <= 1).
             differential (bool): differentially encode the bits (NRZ-M),
-                matching a differential BPSK receiver.
+                matching a differential receiver.
             acquisition_length (int): acquisition sequence length in bytes,
                 sent at every carrier start (0 = none).
             tail_length (int): idle bytes sent before the carrier ends
@@ -70,11 +77,20 @@ class plop_modulator(gr.sync_block):
                 instead of nothing, for an SDR that transmits continuously
                 and needs a steady sample stream (PlutoSDR). The bursts
                 and their tags are the same either way.
+            modulation (str): "bpsk" (root-raised-cosine pulses) or "fsk"
+                (continuous-phase FSK: a 1 is the higher frequency).
+            modulation_index (float): FSK only: h, the frequency shift
+                between 0 and 1 relative to the symbol rate; the deviation
+                is h * symbol rate / 2. 0 < h <= 4.
+            gaussian_bt (float): FSK only: 0 for plain FSK, otherwise the
+                bandwidth-time product of a Gaussian filter (GFSK, e.g. 0.5).
 
         Raises:
             ValueError: mode is not 1 or 2, samples_per_symbol < 2,
-                excess_bw outside (0, 1], a length is negative, or fill_byte
-                is outside 0-255.
+                excess_bw outside (0, 1], a length is negative, fill_byte
+                is outside 0-255, modulation is neither "bpsk" nor "fsk",
+                modulation_index is outside (0, 4], or gaussian_bt is
+                negative.
         """
         if mode not in (PLOP1, PLOP2):
             raise ValueError(f"mode must be 1 (PLOP-1) or 2 (PLOP-2), got {mode}.")
@@ -86,6 +102,12 @@ class plop_modulator(gr.sync_block):
             raise ValueError("acquisition_length and tail_length must be >= 0.")
         if not (BYTE_MIN <= fill_byte <= BYTE_MAX):
             raise ValueError(f"fill_byte must be a single byte ({BYTE_MIN}-{BYTE_MAX}), got {fill_byte}.")
+        if modulation not in MODULATIONS:
+            raise ValueError(f"modulation must be one of {MODULATIONS}, got {modulation!r}.")
+        if not (0 < modulation_index <= 4):
+            raise ValueError(f"modulation_index must be in (0, 4], got {modulation_index}.")
+        if gaussian_bt < 0:
+            raise ValueError(f"gaussian_bt must be >= 0 (0 = plain FSK), got {gaussian_bt}.")
 
         gr.sync_block.__init__(self, name="plop_modulator", in_sig=None, out_sig=[np.complex64])
 
@@ -93,10 +115,19 @@ class plop_modulator(gr.sync_block):
         self.differential = bool(differential)
         self.amplitude = float(amplitude)
         self.zero_gaps = bool(zero_gaps)
-        taps = np.array(firdes.root_raised_cosine(1.0, self.samples_per_symbol, 1.0, excess_bw,
-                                                  11 * self.samples_per_symbol + 1))
-        # Unit gain for a constant symbol train, so a symbol comes out at +/-1
-        self.taps = taps * self.samples_per_symbol / taps.sum()
+        self.modulation = modulation
+        self.modulation_index = float(modulation_index)
+        if modulation == BPSK:
+            taps = np.array(firdes.root_raised_cosine(1.0, self.samples_per_symbol, 1.0, excess_bw,
+                                                      11 * self.samples_per_symbol + 1))
+            # Unit gain for a constant symbol train, so a symbol comes out at +/-1
+            self.taps = taps * self.samples_per_symbol / taps.sum()
+        elif gaussian_bt > 0:
+            taps = np.array(firdes.gaussian(1.0, self.samples_per_symbol, gaussian_bt,
+                                            GAUSSIAN_SPAN * self.samples_per_symbol + 1))
+            self.taps = taps / taps.sum()  # unit gain: a long run of one symbol reaches the full deviation
+        else:
+            self.taps = np.ones(1)
         self.flush_length = len(self.taps) - 1
 
         fill = BYTE_MAX if self.differential else fill_byte
@@ -190,15 +221,26 @@ class plop_modulator(gr.sync_block):
     def _reset_modulator(self):
         self._history = np.zeros(len(self.taps) - 1)
         self._last_bit = 0
+        self._phase = 0.0
 
     def _modulate(self, data):
         bits = np.unpackbits(np.frombuffer(data, dtype=np.uint8))
         if self.differential:
             bits = np.bitwise_xor.accumulate(np.concatenate(([self._last_bit], bits)).astype(np.uint8))[1:]
             self._last_bit = int(bits[-1])
+        if self.modulation == FSK:
+            return self._frequency_modulate(self._filter(np.repeat(2.0 * bits - 1.0, self.samples_per_symbol)))
         upsampled = np.zeros(len(bits) * self.samples_per_symbol)
         upsampled[::self.samples_per_symbol] = 2.0 * bits - 1.0
         return self._filter(upsampled)
+
+    def _frequency_modulate(self, frequency):
+        """Continuous-phase FM of a frequency signal in units of the
+        deviation: a full symbol at +/-1 turns the phase by +/-pi * h."""
+        phase = self._phase + np.cumsum(frequency) * np.pi * self.modulation_index / self.samples_per_symbol
+        if len(phase):
+            self._phase = float(np.mod(phase[-1], 2 * np.pi))
+        return np.exp(1j * phase)
 
     def _filter(self, upsampled):
         x = np.concatenate((self._history, upsampled))
@@ -221,7 +263,9 @@ class plop_modulator(gr.sync_block):
     def _end_carrier(self):
         if self._tail:
             self._push(self._modulate(self._tail))
-        self._push(self._filter(np.zeros(self.flush_length)))  # let the pulse filter ring out
+        if self.flush_length:  # let the pulse filter ring out; plain FSK has none
+            ring_out = self._filter(np.zeros(self.flush_length))
+            self._push(self._frequency_modulate(ring_out) if self.modulation == FSK else ring_out)
         self._pending_tags.append((self._generated - 1, "tx_eob"))
         self._carrier_on = False
         self._reset_modulator()

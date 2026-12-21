@@ -109,7 +109,7 @@ description.
 | `lfsr_scrambler` | TC Scrambler | TC / Randomizer | Applies the CCSDS TC pseudo-randomizer |
 | `bch_encoder` | TC BCH Encoder | TC / BCH | Splits the frame into BCH (63,56) codewords |
 | `cltu_framer` | TC CLTU Framer | TC / CLTU | Wraps codewords in the CLTU start and tail sequences |
-| `plop_modulator` | TC PLOP Modulator | TC / PLOP | BPSK-modulates CLTUs for the SDR, PLOP-1 bursts or PLOP-2 continuous carrier, switchable at runtime |
+| `plop_modulator` | TC PLOP Modulator | TC / PLOP | BPSK- or FSK/GFSK-modulates CLTUs for the SDR, PLOP-1 bursts or PLOP-2 continuous carrier, switchable at runtime; also the burst modulator of the TM beacons |
 | `cltu_burst_builder` | Burst Builder | Common / Burst | Wraps each CLTU (TC, PLOP-1) or CADU (TM) in acquisition sequence + idle tail as one transmission burst; joins the CADUs of one packet into one burst |
 | `acquisition_idle_sequencer` | TC Acquisition and Idle Sequencer | TC / PLOP | Adds acquisition/idle sequences and outputs a continuous byte stream (PLOP-2) |
 | `tc_frame_decoder` | TC Frame Decoder | TC | Received bits to frames in one block: correlator, CLTU deframer, frame receiver, FECF check, SDLS header parser |
