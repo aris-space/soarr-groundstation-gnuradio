@@ -11,7 +11,7 @@ block rule.
 
 ## The secured frame
 
-SDLS works on the finished transfer frame, not on its data alone, because
+SDLS works on the finished transfer frame ([ADR-0010](../adr/0010-sdls-on-whole-frames.md)), not on its data alone, because
 the MAC covers the frame's headers too. Only the FECF is added later and
 removed earlier. `sdls_frame.py` holds this layout for all SDLS blocks:
 

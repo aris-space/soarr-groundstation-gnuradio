@@ -33,15 +33,16 @@ outputs:
 documentation: |-
   Looks up the keys and counters for each frame in db_client and merges them into the PDU's metadata.
 
-  Role decides who owns the per-frame counters (SDLS counter, frame sequence number):
-  - TX: the database assigns them and its values replace any the frame source set (e.g. Data Creator's fixed ones), so no counter repeats.
-  - RX: they were read from the received frame and are kept; the RX database's own counters are ignored, so a lost frame can't put them out of step.
-  Use TX for the instance before Encapsulation Header and RX for the one after CCSDS Reader.
+  Role decides who owns the per-frame SDLS counter:
+  - TX: the database assigns it and its value replaces any the frame source set (e.g. Data Creator's fixed one), so no counter repeats.
+  - RX: the received frame brings its own; the database's isn't used, so a lost frame can't put it out of step.
+  The SDLS service of the frame's SPI always comes from the database.
+  Use TX for the instance after TC Segmenter (or TM Frame Encoder) and RX for the one after SDLS Header Parser.
 
   Ports:
   - in: frames needing key material (metadata: scid, spi).
   - db_call / db_callback: connect both to db_client.
-  - out: the original payload with the merged metadata, for encapsulation_header (TX) or sdls_authentication_verify (RX).
+  - out: the original payload with the merged metadata, for TC Primary Header Adder or SDLS Apply (TX), or SDLS Process (RX).
 
   Several requests may be in flight at once; each answer is matched to its own request.
 

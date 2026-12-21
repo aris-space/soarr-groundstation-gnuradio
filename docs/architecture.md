@@ -78,7 +78,8 @@ data field is encrypted, the security header inserted, and the MAC computed
 over all of it, headers included (encrypt-then-authenticate). See
 [sdls_apply](prd/sdls_apply.md) for the secured frame. Every TC frame is
 Type-B with sequence number 0: there is no COP-1, so the link gives no
-delivery guarantee (see [tc_primary_header](prd/tc_primary_header.md)).
+delivery guarantee ([ADR-0009](adr/0009-no-cop-1.md),
+[tc_primary_header](prd/tc_primary_header.md)).
 
 `plop_modulator` is the TX chain's end: it BPSK-modulates the CLTUs
 (differential encoding, root-raised-cosine pulse shaping) straight into
@@ -202,7 +203,8 @@ What SDLS does to a frame - nothing but the SPI, authentication, or
 authenticated encryption - is set per SPI in the Key Database, which puts
 it into the metadata with the keys. The SDLS blocks on both sides follow it
 and have no setting of their own, so one receiver handles beacon and session
-frames. [sdls_apply](prd/sdls_apply.md) has the table.
+frames. [sdls_apply](prd/sdls_apply.md) has the table, and
+[ADR-0010](adr/0010-sdls-on-whole-frames.md) the reasons.
 
 ### TM with SDLS
 

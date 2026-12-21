@@ -21,12 +21,17 @@ and Utilities.
   frame is dropped as a whole.
 - **SDLS security** (CCSDS 355.0-B-2) — AES-256-CTR encryption of the
   frame's data, AES-CMAC authentication of the whole frame, and the SDLS
-  security header (SPI + counter), on TC and TM frames.
+  security header (SPI + counter), on TC and TM frames. What a frame gets
+  (nothing but the SPI, authentication, or both) is set per SPI in the key
+  database.
 - **BPSK modulator with both CCSDS PLOPs** — PLOP-1 bursts (transmitter
   off between CLTUs) or PLOP-2 continuous carrier, switchable while the
   flowgraph runs.
 - **Key and counter management** — keys, SPIs, and per-frame counters come
   from a lookup block backed by an in-memory entry or a YAML file.
+- **No COP-1** — every TC frame is Type-B: the link gives no delivery
+  guarantee, and resending is up to the application
+  ([ADR-0009](docs/adr/0009-no-cop-1.md)).
 - **Full RX path** — CLTU detection, BCH error correction, frame
   reassembly, parsing, tag verification, decryption, and encapsulation
   packet parsing.
@@ -97,7 +102,7 @@ description.
 | `sdls_encryption` | SDLS Encryption | Common / SDLS | Encrypts a transfer frame's data field with AES-256-CTR |
 | `sdls_authentication` | SDLS MAC Adder | Common / SDLS | Appends an AES-CMAC over the whole transfer frame |
 | `sdls_header` | SDLS Header Adder | Common / SDLS | Inserts the SDLS security header (SPI + counter) between a frame's headers and its data |
-| `sdls_apply` | SDLS Apply | Common / SDLS | SDLS ApplySecurity on a TC or TM frame in one block: encryption, security header, MAC, by SDLS mode |
+| `sdls_apply` | SDLS Apply | Common / SDLS | SDLS ApplySecurity on a TC or TM frame in one block: encryption, security header, MAC, as the frame's service says |
 | `tc_frame_encoder` | TC Frame Encoder | TC | Data field to CLTU in one block: primary header, SDLS, FECF, randomizer, BCH, CLTU sequences |
 | `tc_segmenter` | TC Segmenter | TC / Frame | Splits a packet into the data fields of TC frames, each with a segment header |
 | `tc_primary_header` | TC Primary Header Adder | TC / Frame | Builds the 5-byte TC transfer frame primary header |
@@ -115,7 +120,7 @@ description.
 | `sdls_header_parser` | SDLS Header Parser | Common / SDLS | Reads a frame's SCID, VCID and SDLS security header into the metadata, for the RX key lookup |
 | `sdls_authentication_verify` | SDLS MAC Verifier | Common / SDLS | Verifies and removes a frame's AES-CMAC |
 | `sdls_decryption` | SDLS Decryption | Common / SDLS | Decrypts a frame's data field with AES-256-CTR and removes the security header |
-| `sdls_process` | SDLS Process | Common / SDLS | SDLS ProcessSecurity in one block: MAC verification, decryption, by SDLS mode |
+| `sdls_process` | SDLS Process | Common / SDLS | SDLS ProcessSecurity in one block: MAC verification, decryption, as the frame's service says |
 | `encapsulation_parser` | Encapsulation Parser | Common / Encapsulation | Strips the encapsulation packet header after decryption, header fields into the metadata |
 | `bch_decoder` | TC BCH Decoder | TC / BCH | Standalone BCH (63,56) decoder (corrects 1 bit error, drops codewords with more) |
 | `lfsr_descrambler` | TC Descrambler | TC / Randomizer | Standalone de-randomizer |

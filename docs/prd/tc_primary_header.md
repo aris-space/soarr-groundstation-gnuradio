@@ -39,7 +39,7 @@ account for those 2 bytes in `frame_length` without adding them itself
 
 ## Behavior / edge cases / current error handling
 
-**Type-B frames only** — every frame has Bypass Flag 1, Control Command
+**Type-B frames only** ([ADR-0009](../adr/0009-no-cop-1.md)) — every frame has Bypass Flag 1, Control Command
 Flag 0 (Type-BD) and frame sequence number 0, whatever the metadata says.
 SOARR uses no COP: nothing on board checks a frame sequence and nothing
 sends a lost frame again, so the link gives no delivery guarantee, and

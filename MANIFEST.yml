@@ -24,23 +24,27 @@ repo: https://github.com/aris-space/soarr-groundstation-gnuradio
 website:
 description: |-
   gr-soarr is a pure-Python GNU Radio out-of-tree module implementing the
-  ground-station side of a CCSDS Telecommand (TC) uplink for ARIS's SOARR
-  mission.
+  ground-station side of the CCSDS Telecommand (TC) uplink and Telemetry
+  (TM) downlink for ARIS's SOARR mission.
 
-  **TX chain:** CCSDS 133.1-B encapsulation packet, SDLS (CCSDS 355.0-B-1)
-  AES-256-CTR encryption and AES-CMAC authentication, SDLS security header,
-  TC transfer frame primary header, CCSDS 231.0-B pseudo-randomization,
+  **TX chain:** CCSDS 133.1-B encapsulation packet, segmentation into TC
+  transfer frames (CCSDS 232.0-B, Type-B), SDLS (CCSDS 355.0-B-2) on the
+  whole frame: AES-256-CTR encryption and AES-CMAC authentication as the
+  frame's security association says, CCSDS 231.0-B pseudo-randomization,
   BCH (63,56) encoding, CLTU framing, and a BPSK modulator for the SDR
   that runs PLOP-1 (bursts) or PLOP-2 (continuous carrier), switchable at
   runtime. Byte-level PLOP-1/PLOP-2 blocks are included for use with other
   modulators.
 
   **RX chain:** CLTU detection, BCH error correction, de-randomization,
-  transfer-frame reassembly, frame parsing, SDLS tag verification,
-  decryption, and encapsulation packet parsing.
+  transfer-frame reassembly, SDLS tag verification, decryption, frame
+  parsing, packet reassembly, and encapsulation packet parsing.
+
+  **TM:** frame encoder and decoder (CCSDS 132.0-B), randomizer and CADU
+  framer, with Reed-Solomon coding from gr-satellites.
 
   Key material and counters come from a pluggable lookup block
   (in-memory or YAML file), and a loopback tester reports bit error rate,
   message error rate, and lost packets. Example flowgraphs cover software
-  loopbacks and USRP transmit, receive, and loopback.
+  loopbacks and PlutoSDR transmit, receive, and loopback.
 file_format: 1

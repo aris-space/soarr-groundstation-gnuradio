@@ -145,10 +145,10 @@ rather than a protocol-layer block.
 
 None — this block is test/ground tooling, not a CCSDS-defined layer.
 `sdls_counter` is a metadata field other blocks populate (`db_client` on
-TX, the received Security Header's IV on RX, per
-[sdls_header_parser.md](sdls_header_parser.md)), used here only as an opaque
+TX, the verified frame's counter on RX, per
+[sdls_authentication_verify.md](sdls_authentication_verify.md)), used here only as an opaque
 tracking key. The TC frame sequence number can't serve as one: it is 0 in
-every Type-B frame.
+every Type-B frame ([ADR-0009](../adr/0009-no-cop-1.md)).
 
 ## Known issues / TODOs
 
